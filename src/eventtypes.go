@@ -32,7 +32,7 @@ func (p *RegisterEvent) Broadcast(e *Event, m *Message, h *Hub) {
 		return
 	}
 
-	board, cols, users, activeUserIds, messages, comments, pinnedMessageIds := data.Board, data.Columns, data.Users, data.ActiveUserIds, data.Messages, data.Comments, data.PinnedMessageIds
+	board, cols, users, activeUserIds, messages, comments, pinnedMessageIds, pinnedGroupIds := data.Board, data.Columns, data.Users, data.ActiveUserIds, data.Messages, data.Comments, data.PinnedMessageIds, data.PinnedGroupIds
 
 	// Prepare user details
 	userDetails := make([]UserDetails, len(users)) // Preallocate length instead of capacity. len == cap == len(users), so can index directly.
@@ -72,6 +72,17 @@ func (p *RegisterEvent) Broadcast(e *Event, m *Message, h *Hub) {
 		commentDetails[in] = cmtRes
 	}
 
+	// Prepare group details. Groups only carry IDs here; the frontend resolves
+	// them against the messages already included in this registration response.
+	groups, groupsOk := h.redis.GetGroups(e.Group)
+	if !groupsOk {
+		slog.Warn("Failed to fetch board groups", "board", e.Group)
+	}
+	groupDetails := make([]GroupResponse, 0, len(groups))
+	for _, group := range groups {
+		groupDetails = append(groupDetails, group.Response())
+	}
+
 	// Prepare timer details
 	nowUnix := time.Now().UTC().Unix()
 	remainingTimeInSeconds := int64(0)
@@ -93,7 +104,9 @@ func (p *RegisterEvent) Broadcast(e *Event, m *Message, h *Hub) {
 		Users:                     userDetails,
 		Messages:                  messagesDetails,
 		Comments:                  commentDetails,
+		Groups:                    groupDetails,
 		Pins:                      pinnedMessageIds,
+		GroupPins:                 pinnedGroupIds,
 		TimerExpiresInSeconds:     uint16(remainingTimeInSeconds), // This shouldn't error out since we will restrict expiry to max 1 hour (3600 seconds) future time, when saving "board.TimerExpiresAtUtc".
 		BoardExpiryTimeUtcSeconds: board.AutoDeleteAtUtc,
 		BoardCreatedAtUtcSeconds:  board.CreatedAtUtc,
@@ -583,11 +596,16 @@ func (p *PinMessageEvent) Broadcast(e *Event, m *Message, h *Hub) {
 }
 
 type DeleteMessageEvent struct {
-	MessageId  string   `json:"msgId"`      // MessageId or CommentId
-	CommentIds []string `json:"commentIds"` // Only used when deleting a top-level message i.e. when MessageId represents a message and not a comment.
+	MessageId    string   `json:"msgId"`      // MessageId or CommentId
+	CommentIds   []string `json:"commentIds"` // Only used when deleting a top-level message i.e. when MessageId represents a message and not a comment.
+	GroupId      string   `json:"groupId,omitempty"`
+	UndoGroupIds []string `json:"undoGroupIds"`
 }
 
 func (p *DeleteMessageEvent) Handle(e *Event, h *Hub) {
+	// Never trust a client-supplied cleanup list.
+	p.UndoGroupIds = nil
+
 	// Validate
 	if h.redis.IsBoardLocked(e.Group) {
 		slog.Warn("Cannot delete data in read-only board", "board", e.Group)
@@ -612,23 +630,34 @@ func (p *DeleteMessageEvent) Handle(e *Event, h *Hub) {
 		return
 	}
 
+	if p.GroupId != "" && len(p.GroupId) > MaxIdSizeBytes {
+		slog.Warn("Invalid group ID in DeleteMessageEvent", "groupId", p.GroupId)
+		return
+	}
+
 	// Execute
 	deleted := false
 	if isMessage(msg) {
 		commentIds := getValidComments(h, msg, p.CommentIds)
-		deleted = h.redis.DeleteMessage(msg.Group, msg.Id, commentIds)
+		deleted, p.UndoGroupIds = h.redis.DeleteMessage(msg.Group, msg.Id, commentIds, p.GroupId)
 	} else {
 		deleted = h.redis.DeleteComment(msg.Group, msg.Id)
 	}
 
-	// Publish: to Redis (for broadcasting)
+	// Publish the resolved payload so all clients receive group cleanup details.
 	if deleted {
+		payload, err := json.Marshal(p)
+		if err != nil {
+			slog.Error("Failed to marshal delete event for broadcast", "msgId", msg.Id, "err", err)
+			return
+		}
+		e.Payload = jsontext.Value(payload)
 		h.redis.Publish(msg.Group, &BroadcastArgs{Message: msg, Event: e}) // Todo: Similar to "Like", BroadcastArgs.Message may not be needed here.
 	}
 }
 func (p *DeleteMessageEvent) Broadcast(e *Event, m *Message, h *Hub) {
 	// Transform to Outgoing format
-	response := m.NewDeleteResponse()
+	response := m.NewDeleteResponse(p.UndoGroupIds...)
 
 	clients := h.clients[m.Group]
 	for client := range clients {
@@ -682,6 +711,7 @@ type CategoryChangeEvent struct {
 	NewCategory string   `json:"newcat"`
 	OldCategory string   `json:"oldcat"`
 	CommentIds  []string `json:"commentIds"`
+	GroupId     string   `json:"groupId,omitempty"`
 }
 
 func (p *CategoryChangeEvent) Handle(e *Event, h *Hub) {
@@ -727,9 +757,24 @@ func (p *CategoryChangeEvent) Handle(e *Event, h *Hub) {
 		return
 	}
 
+	if p.GroupId != "" {
+		if len(p.GroupId) > MaxIdSizeBytes || !isBoardOwner {
+			slog.Warn("Non-owner or invalid group category change", "board", e.Group, "groupId", p.GroupId, "user", e.By)
+			return
+		}
+		member, memberOk := h.redis.IsMessageInGroup(e.Group, p.GroupId, msg.Id)
+		if !memberOk || !member {
+			slog.Warn("Message is not a member of group category change", "board", e.Group, "groupId", p.GroupId, "msgId", msg.Id)
+			return
+		}
+	}
+
 	// Execute
 	commentIds := getValidComments(h, msg, p.CommentIds)
 	updated := h.redis.UpdateCategory(p.NewCategory, p.MessageId, commentIds)
+	if updated && p.GroupId != "" {
+		updated = h.redis.UpdateGroupCategory(e.Group, p.GroupId, p.NewCategory)
+	}
 
 	// Publish to Redis (for broadcasting)
 	// *Message is nil as all message details need not be broadcasted. Event details should be enough.
@@ -740,7 +785,7 @@ func (p *CategoryChangeEvent) Handle(e *Event, h *Hub) {
 func (p *CategoryChangeEvent) Broadcast(e *Event, m *Message, h *Hub) {
 	// Transform to Outgoing format
 	// We can trust the "p" *CategoryChangeResponse payload here. The Handle must have validated it. Don't want to add another field in BroadcastArgs{}.
-	response := &CategoryChangeResponse{Type: "catchng", MessageId: p.MessageId, NewCategory: p.NewCategory}
+	response := &CategoryChangeResponse{Type: "catchng", MessageId: p.MessageId, NewCategory: p.NewCategory, GroupId: p.GroupId}
 
 	clients := h.clients[e.Group]
 	for client := range clients {

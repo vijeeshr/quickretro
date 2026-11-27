@@ -1,5 +1,6 @@
 export default {
   common: {
+    delete: 'Delete',
     anonymous: 'Anonymous',
     minutes: 'Minutes',
     seconds: 'Seconds',
@@ -154,6 +155,12 @@ export default {
     download: {
       jsonTooltip: 'Download as JSON',
     },
+    groupHere: 'Group here',
+    ungroup: 'Undo grouping',
+    popout: 'Remove from group',
+    groupExceedsSize: 'Group too big! Exceeds message size limit',
+    select: 'Select',
+    deselect: 'Deselect',
   },
   transferOwnership: {
     tooltip: 'Transfer board ownership',

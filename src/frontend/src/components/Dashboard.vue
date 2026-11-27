@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref } from 'vue'
 import Avatar from './Avatar.vue'
 import Card from './Card.vue'
+import Group from './Group.vue'
 import Category from './Category.vue'
 import NewAnonymousCard from './NewAnonymousCard.vue'
 import NewCard from './NewCard.vue'
@@ -20,6 +21,8 @@ import {
   LikeMessageResponse,
   PinMessageEvent,
   PinMessageResponse,
+  GroupPinEvent,
+  GroupPinResponse,
   TimerResponse,
   TimerEvent,
   CategoryChangeEvent,
@@ -32,6 +35,8 @@ import {
   TypedResponse,
   SettingsEvent,
   SettingsResponse,
+  GroupEvent,
+  GroupResponse,
 } from '../models/Requests'
 import TransferOwnershipModal from './TransferOwnershipModal.vue'
 import { OnlineUser } from '../models/OnlineUser'
@@ -109,7 +114,84 @@ let socket: WebSocket
 const cards = ref<MessageResponse[]>([]) // Todo: Rework models
 const commentsMap = ref(new Map<string, MessageResponse[]>()) // map of messageId -> [comments]
 const pinnedMessageIds = ref<Set<string>>(new Set())
+const pinnedGroupIds = ref<Set<string>>(new Set())
+const selectedCardIds = ref<Set<string>>(new Set())
 
+const groups = ref<GroupResponse[]>([])
+
+type ColumnItem =
+  | { kind: 'card'; key: string; card: MessageResponse }
+  | { kind: 'group'; key: string; group: GroupResponse; messages: MessageResponse[] }
+
+const groupMessages = (group: GroupResponse) =>
+  group.msgIds
+    .map(messageId => cards.value.find(card => card.id === messageId))
+    .filter((card): card is MessageResponse => card !== undefined)
+
+const groupComments = (group: GroupResponse) =>
+  groupMessages(group).flatMap(card => commentsMap.value.get(card.id) || [])
+
+const groupedCardIds = computed(() => {
+  const ids = new Set<string>()
+  groups.value.forEach(group => group.msgIds.forEach(id => ids.add(id)))
+  return ids
+})
+
+const getItemLikesCount = (item: ColumnItem): number =>
+  item.kind === 'card'
+    ? item.card.likes + item.card.offline_likes
+    : item.messages.reduce((sum, msg) => sum + msg.likes + msg.offline_likes, 0)
+
+const getItemCommentsCount = (item: ColumnItem): number =>
+  item.kind === 'card'
+    ? (commentsMap.value.get(item.card.id)?.length ?? 0)
+    : item.messages.reduce((sum, msg) => sum + (commentsMap.value.get(msg.id)?.length ?? 0), 0)
+
+const isItemPinned = (item: ColumnItem): boolean =>
+  item.kind === 'card'
+    ? pinnedMessageIds.value.has(item.card.id)
+    : pinnedGroupIds.value.has(item.group.id)
+
+const columnItems = (columnId: string): ColumnItem[] => {
+  // Keep the existing card sorting rules (including pinned cards first) when
+  // rendering cards alongside groups.
+  const items: ColumnItem[] = filterCards(columnId)
+    .filter(card => !groupedCardIds.value.has(card.id))
+    .map(card => ({ kind: 'card', key: `card-${card.id}`, card }))
+
+  const groupsForColumn = groups.value
+    .filter(group => group.cat === columnId)
+    .map(group => ({ group, messages: groupMessages(group) }))
+    .filter(({ messages }) => messages.length > 0)
+    .sort((a, b) => a.group.pos - b.group.pos)
+
+  for (const { group, messages } of groupsForColumn) {
+    items.splice(Math.min(group.pos, items.length), 0, {
+      kind: 'group',
+      key: `group-${group.id}`,
+      group,
+      messages,
+    })
+  }
+
+  // Cards and groups have separate pin state, and both participate in active sort.
+  return items.sort((a, b) => {
+    const aPinned = isItemPinned(a) ? 1 : 0
+    const bPinned = isItemPinned(b) ? 1 : 0
+    if (aPinned !== bPinned) {
+      return bPinned - aPinned
+    }
+
+    if (activeSort.value === 'likes') {
+      return getItemLikesCount(b) - getItemLikesCount(a)
+    }
+    if (activeSort.value === 'comments') {
+      return getItemCommentsCount(b) - getItemCommentsCount(a)
+    }
+
+    return 0
+  })
+}
 const columns = ref<BoardColumn[]>([])
 const onlineUsers = ref<OnlineUser[]>([])
 
@@ -591,9 +673,9 @@ const onCommentUpdated = (comment: DraftMessage) => {
   })
 }
 
-const onDeleted = (cardId: string) => {
+const onDeleted = (cardId: string, groupId?: string) => {
   const commentIds = getCommentIds(cardId)
-  dispatchEvent<DeleteMessageEvent>('del', { msgId: cardId, commentIds: commentIds })
+  dispatchEvent<DeleteMessageEvent>('del', { msgId: cardId, commentIds, groupId })
 }
 
 const onCommentDeleted = (commendId: string) => {
@@ -609,6 +691,106 @@ const onPinToggled = (msgId: string) => {
   dispatchEvent<PinMessageEvent>('pin', { msgId, pin: !isPinned })
 }
 
+const onGroupPinToggled = (groupId: string) => {
+  const isPinned = pinnedGroupIds.value.has(groupId)
+  dispatchEvent<GroupPinEvent>('gpin', { groupId, pin: !isPinned })
+}
+
+const onSelectToggled = (cardIds: string | string[], isSelected: boolean) => {
+  const ids = Array.isArray(cardIds) ? cardIds : [cardIds]
+  ids.forEach(cardId => {
+    if (isSelected) {
+      selectedCardIds.value.add(cardId)
+    } else {
+      selectedCardIds.value.delete(cardId)
+    }
+  })
+}
+
+type GroupHereTarget = string | { groupId: string; messageIds: string[] }
+
+const onGroupHere = (target: GroupHereTarget) => {
+  if (!isOwner.value || isLocked.value) return
+
+  const isExistingGroup = typeof target !== 'string'
+  const targetMessageIds = typeof target === 'string' ? [target] : target.messageIds
+  const anchor = cards.value.find(card => card.id === targetMessageIds[0])
+  if (!anchor) return
+
+  const messageIds = [...targetMessageIds, ...selectedCardIds.value].filter(
+    (id, index, ids) => ids.indexOf(id) === index && cards.value.some(card => card.id === id)
+  )
+  if (messageIds.length < 2) return
+
+  const affectedGroupIds = groups.value
+    .filter(group => group.msgIds.some(messageId => messageIds.includes(messageId)))
+    .map(group => group.id)
+
+  if (isExistingGroup) {
+    const payload: GroupEvent = {
+      cmd: 'merge',
+      id: target.groupId,
+      messageIds,
+      groupIds: affectedGroupIds,
+    }
+    if (exceedsEventRequestMaxSize<GroupEvent>('grp', payload)) {
+      toast.error(t('dashboard.groupExceedsSize'))
+      return
+    }
+    dispatchEvent<GroupEvent>('grp', payload)
+  } else {
+    const position = cards.value
+      .filter(card => card.cat === anchor.cat)
+      .findIndex(card => card.id === anchor.id)
+    const payload: GroupEvent = {
+      cmd: 'create',
+      id: crypto.randomUUID(),
+      messageIds,
+      groupIds: affectedGroupIds,
+      cat: anchor.cat,
+      pos: Math.max(0, position),
+    }
+    if (exceedsEventRequestMaxSize<GroupEvent>('grp', payload)) {
+      toast.error(t('dashboard.groupExceedsSize'))
+      return
+    }
+    dispatchEvent<GroupEvent>('grp', payload)
+  }
+  selectedCardIds.value.clear()
+}
+
+const onUngroup = (groupId: string) => {
+  if (!isOwner.value || isLocked.value) return
+  dispatchEvent<GroupEvent>('grp', {
+    cmd: 'ungroup',
+    id: groupId,
+  })
+}
+
+const onPopoutGroup = ({ groupId, card }: { groupId: string; card: MessageResponse }) => {
+  if (!isOwner.value || isLocked.value) return
+  dispatchEvent<GroupEvent>('grp', {
+    cmd: 'pop',
+    id: groupId,
+    msgId: card.id,
+  })
+}
+
+const onGroupCategoryChanged = ({
+  groupId,
+  newCategoryId,
+}: {
+  groupId: string
+  newCategoryId: string
+}) => {
+  if (!isOwner.value || isLocked.value) return
+  dispatchEvent<GroupEvent>('grp', {
+    cmd: 'catchange',
+    id: groupId,
+    cat: newCategoryId,
+  })
+}
+
 const onCategoryChanged = (pyl: CategoryChangeMessage) => {
   const commentIds = getCommentIds(pyl.msgId)
   dispatchEvent<CategoryChangeEvent>('catchng', {
@@ -616,6 +798,7 @@ const onCategoryChanged = (pyl: CategoryChangeMessage) => {
     commentIds: commentIds,
     newcat: pyl.newCategoryId,
     oldcat: pyl.oldCategoryId,
+    groupId: pyl.groupId,
   })
 }
 
@@ -719,6 +902,21 @@ const generateDocument = (includeComments = false, includeNames = false) => {
   print(includeComments, includeNames)
 }
 
+const cardToJson = (card: MessageResponse, columnText: string) => {
+  const cardComments = commentsMap.value.get(card.id) || []
+  return {
+    column: { id: card.cat, text: columnText },
+    content: card.msg,
+    user: card.anon ? t(`common.anonymous`) : card.nickname || '',
+    likes: card.likes,
+    offlineLikes: card.offline_likes,
+    comments: cardComments.map(comment => ({
+      content: comment.msg,
+      user: comment.anon ? t(`common.anonymous`) : comment.nickname || '',
+    })),
+  }
+}
+
 const downloadJson = () => {
   const data = {
     version: 1,
@@ -730,24 +928,12 @@ const downloadJson = () => {
       createdDateUtcSeconds: boardCreatedAtUtcSeconds.value,
     },
     messages: columns.value.flatMap(col => {
-      return filterCards(col.id).map(card => {
-        const columnText = col.isDefault ? t(`dashboard.columns.${col.id}`) : col.text
-        const cardComments = commentsMap.value.get(card.id) || []
-
-        return {
-          column: {
-            id: card.cat,
-            text: columnText,
-          },
-          content: card.msg,
-          user: card.anon ? t(`common.anonymous`) : card.nickname || '',
-          likes: card.likes,
-          offlineLikes: card.offline_likes,
-          comments: cardComments.map(comment => ({
-            content: comment.msg,
-            user: comment.anon ? t(`common.anonymous`) : comment.nickname || '',
-          })),
+      const columnText = col.isDefault ? t(`dashboard.columns.${col.id}`) : col.text
+      return columnItems(col.id).map(item => {
+        if (item.kind === 'group') {
+          return { group: true, messages: item.messages.map(card => cardToJson(card, columnText)) }
         }
+        return cardToJson(item.card, columnText)
       })
     }),
   }
@@ -856,6 +1042,12 @@ const print = async (includeComments: boolean, includeNames: boolean) => {
                             background-color: #ffffff;
                         }
 
+                        .print-group {
+                            // border-left: 2px solid #94a3b8;
+                            padding-left: 0.5rem;
+                            margin: 0.35rem 0;
+                        }
+
                         .print-card-content {
                             font-weight: 500;
                         }
@@ -896,53 +1088,51 @@ const print = async (includeComments: boolean, includeNames: boolean) => {
                         <div class="print-category" style="background-color:${getHexizedColor(col.color)};color:white">
                             ${col.isDefault ? t(`dashboard.columns.${col.id}`) : sanitize(col.text)}
                         </div>
-                        ${filterCards(col.id)
-                          .filter(c => c.msg && c.msg.trim() !== '')
-                          .map(c => {
-                            // Handle Name associated formatting
-                            let textContent = sanitize(c.msg)
-                            if (includeNames) {
-                              const prefix = c.anon
-                                ? t('common.anonymous')
-                                : sanitize(c.nickname) || t('common.anonymous')
-                              textContent = `<strong>${sanitize(prefix)}:</strong> ${textContent}`
-                            }
-
-                            // Render comments conditionally
-                            let commentsHtml = ''
-                            if (includeComments) {
-                              const cardComments = commentsMap.value.get(c.id) || []
-                              if (cardComments.length > 0) {
-                                const listItems = cardComments
-                                  .map(comment => {
-                                    let authorPrefix = ''
-
-                                    // Consider names for comments
-                                    if (includeNames) {
-                                      const name = comment.anon
-                                        ? t('common.anonymous')
-                                        : sanitize(comment.nickname) || t('common.anonymous')
-                                      authorPrefix = `<strong>${sanitize(name)}:</strong> `
-                                    }
-
-                                    return `
-                                      <div class="print-comment">
-                                        ↳ ${authorPrefix}${sanitize(comment.msg)}
-                                      </div>
-                                    `
-                                  })
-                                  .join('')
-                                commentsHtml = `<div class="print-comments-container" style="border-left: 2px solid ${getHexizedColor(col.color)};">${listItems}</div>`
+                        ${columnItems(col.id)
+                          .map(item => {
+                            // Helper to render a single card to HTML
+                            const renderCard = (c: MessageResponse) => {
+                              if (!c.msg || c.msg.trim() === '') return ''
+                              let textContent = sanitize(c.msg)
+                              if (includeNames) {
+                                const prefix = c.anon
+                                  ? t('common.anonymous')
+                                  : sanitize(c.nickname) || t('common.anonymous')
+                                textContent = `<strong>${sanitize(prefix)}:</strong> ${textContent}`
                               }
+                              let commentsHtml = ''
+                              if (includeComments) {
+                                const cardComments = commentsMap.value.get(c.id) || []
+                                if (cardComments.length > 0) {
+                                  const listItems = cardComments
+                                    .map(comment => {
+                                      let authorPrefix = ''
+                                      if (includeNames) {
+                                        const name = comment.anon
+                                          ? t('common.anonymous')
+                                          : sanitize(comment.nickname) || t('common.anonymous')
+                                        authorPrefix = `<strong>${sanitize(name)}:</strong> `
+                                      }
+                                      return `<div class="print-comment">↳ ${authorPrefix}${sanitize(comment.msg)}</div>`
+                                    })
+                                    .join('')
+                                  commentsHtml = `<div class="print-comments-container" style="border-left: 2px solid ${getHexizedColor(col.color)};">${listItems}</div>`
+                                }
+                              }
+                              return `<div class="print-card"><div class="print-card-content">${textContent}</div>${commentsHtml}</div>`
                             }
 
-                            return `
-                              <div class="print-card">
-                                <div class="print-card-content">${textContent}</div>
-                                ${commentsHtml}
-                              </div>
-                            `
+                            if (item.kind === 'group') {
+                              const groupCardsHtml = item.messages
+                                .map(renderCard)
+                                .filter(Boolean)
+                                .join('')
+                              if (!groupCardsHtml) return ''
+                              return `<div class="print-group" style="border-left: 2px solid ${getHexizedColor(col.color)};">${groupCardsHtml}</div>`
+                            }
+                            return renderCard(item.card)
                           })
+                          .filter(Boolean)
                           .join('')}
                     </div>
                     `
@@ -1098,6 +1288,7 @@ const onRegisterResponse = (response: RegisterResponse) => {
     .slice() // create a shallow copy (to avoid mutating response.columns)
     .sort((a, b) => a.pos - b.pos)
   pinnedMessageIds.value = new Set(response.pins || [])
+  pinnedGroupIds.value = new Set(response.groupPins || [])
   cards.value = []
   cards.value.push(...response.messages)
 
@@ -1108,6 +1299,8 @@ const onRegisterResponse = (response: RegisterResponse) => {
     map.get(comment.pid)!.push(comment)
   })
   commentsMap.value = map
+  groups.value = response.groups || []
+  selectedCardIds.value.clear()
 
   // Show welcome popup for newly created board owner
   if (response.isBoardOwner && response.showWelcomePopup) {
@@ -1204,6 +1397,13 @@ const onDeleteMessageResponse = (response: DeleteMessageResponse) => {
     commentsMap.value.delete(response.id) // remove associated comments
     pinnedMessageIds.value.delete(response.id)
     cards.value.splice(messageIndex, 1)
+    if (response.undoGroupIds?.length) {
+      const undoIds = new Set(response.undoGroupIds)
+      // Deleting the second-last group card also ungroups it on the server,
+      // which clears any pin used to represent that group.
+      undoIds.forEach(groupId => pinnedGroupIds.value.delete(groupId))
+      groups.value = groups.value.filter(group => !undoIds.has(group.id))
+    }
     // Re-adjust spotlight
     if (isSpotlightOn.value) {
       const users = usersWithCards.value
@@ -1232,6 +1432,40 @@ const onDeleteMessageResponse = (response: DeleteMessageResponse) => {
   }
 }
 
+const onGroupResponse = (response: GroupResponse) => {
+  if (response.undoGroupIds?.length > 0) {
+    const undoIds = new Set(response.undoGroupIds)
+    // The backend removes pins belonging to groups that are removed or merged.
+    undoIds.forEach(groupId => pinnedGroupIds.value.delete(groupId))
+    groups.value = groups.value.filter(group => !undoIds.has(group.id))
+  }
+  if (response.msgIds.length > 0) {
+    // The server normalizes every group member to the group's category.
+    // Mirror that immediately so the ungrouped and grouped views stay in sync.
+    response.msgIds.forEach(messageId => {
+      const card = cards.value.find(candidate => candidate.id === messageId)
+      if (card) {
+        card.cat = response.cat
+      }
+      const comments = commentsMap.value.get(messageId)
+      if (comments?.length) {
+        commentsMap.value.set(
+          messageId,
+          comments.map(comment => ({ ...comment, cat: response.cat }))
+        )
+      }
+    })
+
+    const index = groups.value.findIndex(group => group.id === response.id)
+    if (index === -1) {
+      groups.value.push(response)
+    } else {
+      groups.value[index] = response
+    }
+  }
+  selectedCardIds.value.clear()
+}
+
 const onDeleteAllResponse = () => {
   window.location.reload()
 }
@@ -1244,6 +1478,14 @@ const onCategoryChangeResponse = (response: CategoryChangeResponse) => {
   if (index !== -1) {
     cards.value[index].cat = newCat
   }
+  // TODO: Check is this is needed now that GroupEvent has a command to update the category of all messages in a group.
+  if (response.groupId) {
+    const group = groups.value.find(candidate => candidate.id === response.groupId)
+    if (group) {
+      group.cat = newCat
+    }
+  }
+
   // Update category of associated comments
   const comments = commentsMap.value.get(msgId)
   if (comments && comments.length > 0) {
@@ -1276,6 +1518,14 @@ const onPinMessageResponse = (response: PinMessageResponse) => {
     pinnedMessageIds.value.add(response.id)
   } else {
     pinnedMessageIds.value.delete(response.id)
+  }
+}
+
+const onGroupPinResponse = (response: GroupPinResponse) => {
+  if (response.pin) {
+    pinnedGroupIds.value.add(response.id)
+  } else {
+    pinnedGroupIds.value.delete(response.id)
   }
 }
 
@@ -1469,6 +1719,9 @@ const socketOnMessage = (event: MessageEvent<string>) => {
       case 'del':
         onDeleteMessageResponse(response)
         break
+      case 'grp':
+        onGroupResponse(response)
+        break
       case 'delall':
         onDeleteAllResponse()
         break
@@ -1480,6 +1733,9 @@ const socketOnMessage = (event: MessageEvent<string>) => {
         break
       case 'pin':
         onPinMessageResponse(response)
+        break
+      case 'gpin':
+        onGroupPinResponse(response)
         break
       case 'timer':
         onTimerResponse(response)
@@ -3030,40 +3286,88 @@ onUnmounted(() => {
             @invalid-content="onInvalidContent"
             @discard="onDiscard"
           />
-          <Card
-            v-for="card in filterCards(column.id)"
-            :key="card.id"
-            :card="card"
-            :comments="filterComments(card.id)"
-            :current-user-nickname="nickname"
-            :mask="isMasked"
-            :can-manage="isOwner"
-            :categories="columns"
-            :locked="isLocked"
-            :show-offline-likes-panel="showOfflineLikesPanel"
-            :is-pinned="pinnedMessageIds.has(card.id)"
-            :class="{
-              'bg-white dark:bg-gray-400 opacity-10 z-51 pointer-events-none':
-                isSpotlightOn && usersWithCards.length > 0 && card.byxid !== spotlightFor?.byxid,
-              'bg-black dark:bg-black border border-gray-200 z-51':
-                isSpotlightOn && usersWithCards.length > 0 && card.byxid === spotlightFor?.byxid,
-            }"
-            @updated="onUpdated"
-            @deleted="onDeleted"
-            @liked="onLiked"
-            @pin-toggled="onPinToggled"
-            @category-changed="onCategoryChanged"
-            @invalid-content="onInvalidContent"
-            @avatar-clicked="showSpotlightFor"
-            @discard="notifyForLostMessages({ dueToLock: true })"
-            @comment-added="onCommentAdded"
-            @comment-updated="onCommentUpdated"
-            @comment-deleted="onCommentDeleted"
-            @comment-discard="notifyForLostMessages({ dueToLock: true })"
-            @comment-invalid-content="onCommentInvalidContent"
-            @typing="onTyping"
-            @offline-likes-changed="onOfflineLikesChanged"
-          />
+          <template v-for="item in columnItems(column.id)" :key="item.key">
+            <Group
+              v-if="item.kind === 'group'"
+              :id="item.group.id"
+              :messages="item.messages"
+              :comments="groupComments(item.group)"
+              :current-user-nickname="nickname"
+              :mask="isMasked"
+              :can-manage="isOwner"
+              :categories="columns"
+              :locked="isLocked"
+              :show-offline-likes-panel="false"
+              :is-pinned="pinnedGroupIds.has(item.group.id)"
+              :is-selected="item.messages.every(card => selectedCardIds.has(card.id))"
+              :selected-card-count="selectedCardIds.size"
+              :class="{
+                'bg-white dark:bg-gray-400 opacity-10 z-51 pointer-events-none':
+                  isSpotlightOn &&
+                  usersWithCards.length > 0 &&
+                  !item.messages.some(card => card.byxid === spotlightFor?.byxid),
+                'bg-black dark:bg-black border border-gray-200 z-51':
+                  isSpotlightOn &&
+                  usersWithCards.length > 0 &&
+                  item.messages.some(card => card.byxid === spotlightFor?.byxid),
+              }"
+              @updated="onUpdated"
+              @deleted="onDeleted"
+              @pin-toggled="onGroupPinToggled"
+              @select-toggled="onSelectToggled"
+              @group-here="onGroupHere"
+              @ungroup="onUngroup"
+              @popout="onPopoutGroup"
+              @liked="onLiked"
+              @category-changed="onGroupCategoryChanged"
+              @invalid-content="onInvalidContent"
+              @avatar-clicked="showSpotlightFor"
+              @comment-added="onCommentAdded"
+              @comment-updated="onCommentUpdated"
+              @comment-deleted="onCommentDeleted"
+            />
+            <Card
+              v-else
+              :card="item.card"
+              :comments="filterComments(item.card.id)"
+              :current-user-nickname="nickname"
+              :mask="isMasked"
+              :can-manage="isOwner"
+              :categories="columns"
+              :locked="isLocked"
+              :show-offline-likes-panel="showOfflineLikesPanel"
+              :is-pinned="pinnedMessageIds.has(item.card.id)"
+              :is-selected="selectedCardIds.has(item.card.id)"
+              :selected-card-count="selectedCardIds.size"
+              :class="{
+                'bg-white dark:bg-gray-400 opacity-10 z-51 pointer-events-none':
+                  isSpotlightOn &&
+                  usersWithCards.length > 0 &&
+                  item.card.byxid !== spotlightFor?.byxid,
+                'bg-black dark:bg-black border border-gray-200 z-51':
+                  isSpotlightOn &&
+                  usersWithCards.length > 0 &&
+                  item.card.byxid === spotlightFor?.byxid,
+              }"
+              @updated="onUpdated"
+              @deleted="onDeleted"
+              @liked="onLiked"
+              @pin-toggled="onPinToggled"
+              @select-toggled="onSelectToggled"
+              @group-here="onGroupHere"
+              @category-changed="onCategoryChanged"
+              @invalid-content="onInvalidContent"
+              @avatar-clicked="showSpotlightFor"
+              @discard="notifyForLostMessages({ dueToLock: true })"
+              @comment-added="onCommentAdded"
+              @comment-updated="onCommentUpdated"
+              @comment-deleted="onCommentDeleted"
+              @comment-discard="notifyForLostMessages({ dueToLock: true })"
+              @comment-invalid-content="onCommentInvalidContent"
+              @typing="onTyping"
+              @offline-likes-changed="onOfflineLikesChanged"
+            />
+          </template>
         </Category>
       </div>
     </div>

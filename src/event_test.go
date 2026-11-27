@@ -71,6 +71,142 @@ func TestGetHandler_ValidType(t *testing.T) {
 	}
 }
 
+func TestGetHandler_GroupPinEvent(t *testing.T) {
+	event := &Event{
+		Type: "gpin",
+		Payload: marshalPayload(t, GroupPinEvent{
+			GroupId: "grp123",
+			Pin:     true,
+		}),
+	}
+
+	h, err := event.GetHandler()
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if h == nil {
+		t.Fatal("expected handler, got nil")
+	}
+
+	gpinEvent, ok := h.(*GroupPinEvent)
+	if !ok {
+		t.Fatalf("expected *GroupPinEvent, got %T", h)
+	}
+
+	if gpinEvent.GroupId != "grp123" || !gpinEvent.Pin {
+		t.Errorf("unexpected GroupPinEvent values: %+v", gpinEvent)
+	}
+}
+
+func TestGetHandler_GroupEvent_Subcommands(t *testing.T) {
+	tests := []struct {
+		name       string
+		event      GroupEvent
+		wantCmd    GroupCommand
+		wantId     string
+		wantMsgId  string
+		wantCat    string
+		wantMsgLen int
+	}{
+		{
+			name: "create subcommand",
+			event: GroupEvent{
+				Cmd:        GroupCmdCreate,
+				Id:         "group-1",
+				MessageIds: []string{"msg-1", "msg-2"},
+				Category:   "col01",
+				Position:   0,
+			},
+			wantCmd:    GroupCmdCreate,
+			wantId:     "group-1",
+			wantCat:    "col01",
+			wantMsgLen: 2,
+		},
+		{
+			name: "merge subcommand",
+			event: GroupEvent{
+				Cmd:        GroupCmdMerge,
+				Id:         "group-1",
+				MessageIds: []string{"msg-1", "msg-2", "msg-3"},
+				GroupIds:   []string{"group-2"},
+			},
+			wantCmd:    GroupCmdMerge,
+			wantId:     "group-1",
+			wantMsgLen: 3,
+		},
+		{
+			name: "ungroup subcommand",
+			event: GroupEvent{
+				Cmd: GroupCmdUngroup,
+				Id:  "group-1",
+			},
+			wantCmd: GroupCmdUngroup,
+			wantId:  "group-1",
+		},
+		{
+			name: "pop subcommand",
+			event: GroupEvent{
+				Cmd:       GroupCmdPop,
+				Id:        "group-1",
+				MessageId: "msg-2",
+			},
+			wantCmd:   GroupCmdPop,
+			wantId:    "group-1",
+			wantMsgId: "msg-2",
+		},
+		{
+			name: "catchange subcommand",
+			event: GroupEvent{
+				Cmd:      GroupCmdCatChange,
+				Id:       "group-1",
+				Category: "col02",
+			},
+			wantCmd: GroupCmdCatChange,
+			wantId:  "group-1",
+			wantCat: "col02",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			event := &Event{
+				Type:    "grp",
+				Payload: marshalPayload(t, tc.event),
+			}
+
+			h, err := event.GetHandler()
+			if err != nil {
+				t.Fatalf("expected no error, got %v", err)
+			}
+			if h == nil {
+				t.Fatal("expected handler, got nil")
+			}
+
+			grpEvent, ok := h.(*GroupEvent)
+			if !ok {
+				t.Fatalf("expected *GroupEvent, got %T", h)
+			}
+
+			if grpEvent.Cmd != tc.wantCmd {
+				t.Errorf("expected cmd %q, got %q", tc.wantCmd, grpEvent.Cmd)
+			}
+			if grpEvent.Id != tc.wantId {
+				t.Errorf("expected id %q, got %q", tc.wantId, grpEvent.Id)
+			}
+			if tc.wantMsgId != "" && grpEvent.MessageId != tc.wantMsgId {
+				t.Errorf("expected msgId %q, got %q", tc.wantMsgId, grpEvent.MessageId)
+			}
+			if tc.wantCat != "" && grpEvent.Category != tc.wantCat {
+				t.Errorf("expected cat %q, got %q", tc.wantCat, grpEvent.Category)
+			}
+			if tc.wantMsgLen > 0 && len(grpEvent.MessageIds) != tc.wantMsgLen {
+				t.Errorf("expected %d messageIds, got %d", tc.wantMsgLen, len(grpEvent.MessageIds))
+			}
+		})
+	}
+}
+
 func TestGetHandler_UnknownType(t *testing.T) {
 	event := &Event{
 		Type:    "unknown",

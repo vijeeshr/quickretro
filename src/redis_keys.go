@@ -21,12 +21,16 @@ const (
 	keyBoard              = "board:"
 	keyBoardMsgs          = "board:msg:"
 	keyBoardPinnnedMsgs   = "board:pins:"
+	keyBoardPinnedGroups  = "board:gpins:"
 	keyBoardCmts          = "board:cmts:"
 	keyBoardUsersPresence = "board:presence:"
 	keyBoardUsers         = "board:users:"
 	keyBoardUser          = "board:user:"
 	keyBoardUserXid       = "board:user:xid:seq:"
 	keyBoardCols          = "board:col:"
+	keyBoardGroups        = "board:grps:"
+	keyBoardGroup         = "board:grp:"
+	keyBoardGroupMeta     = "board:grpmeta:"
 	keyMsg                = "msg:"
 	keyMsgLikes           = "msg:likes:"
 )
@@ -101,4 +105,28 @@ func boardColKey(boardId, colId string) string {
 // Board-wise "pinned" messages - Redis SET.
 func boardPinnedMsgsKey(boardId string) string {
 	return keyBoardPinnnedMsgs + boardId
+}
+
+// board:gpins:{boardId}.
+// Board-wise pinned groups - Redis SET.
+func boardPinnedGroupsKey(boardId string) string {
+	return keyBoardPinnedGroups + boardId
+}
+
+// board:grps:{boardId}.
+// Board-wise groups - Redis SET.
+func boardGroupsKey(boardId string) string {
+	return keyBoardGroups + boardId
+}
+
+// board:grp:{boardId}:{groupId}.
+// A group's message IDs - Redis SET.
+func boardGroupKey(boardId, groupId string) string {
+	return keyBoardGroup + boardId + ":" + groupId
+}
+
+// board:grpmeta:{boardId}:{groupId}.
+// A group's placement and category metadata - Redis HASH.
+func boardGroupMetaKey(boardId, groupId string) string {
+	return keyBoardGroupMeta + boardId + ":" + groupId
 }

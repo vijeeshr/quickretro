@@ -36,6 +36,8 @@ interface Props {
   categories: BoardColumn[]
   showOfflineLikesPanel: boolean
   isPinned: boolean
+  isSelected?: boolean
+  selectedCardCount?: number
 }
 const props = defineProps<Props>()
 const emit = defineEmits([
@@ -54,6 +56,8 @@ const emit = defineEmits([
   'typing',
   'offlineLikesChanged',
   'pinToggled',
+  'selectToggled',
+  'groupHere',
 ])
 
 const { t } = useI18n()
@@ -103,6 +107,60 @@ const pinWrapperClass = computed(() => {
   }
   return 'opacity-0'
 })
+
+const isSelectedRef = ref(props.isSelected ?? false)
+
+watch(
+  () => props.isSelected,
+  val => {
+    isSelectedRef.value = val ?? false
+  }
+)
+
+const showGroupHere = computed(() => {
+  if (!props.canManage || props.locked) {
+    return false
+  }
+  const count = props.selectedCardCount ?? 0
+  if (count === 0) {
+    return false
+  }
+  // Don't show "Group here" on a card that is the only one selected
+  if (isSelectedRef.value && count === 1) {
+    return false
+  }
+  return true
+})
+
+const selectWrapperClass = computed(() => {
+  if (!props.canManage) {
+    return 'opacity-0 pointer-events-none'
+  }
+  if (isSelectedRef.value) {
+    return 'opacity-100'
+  }
+  if (props.locked) {
+    return 'opacity-0'
+  }
+  return 'opacity-100 md:opacity-0 md:group-hover:opacity-100'
+})
+
+const toggleSelect = () => {
+  if (!props.canManage || props.locked) {
+    logMessage('Locked! Cannot select.')
+    return
+  }
+  isSelectedRef.value = !isSelectedRef.value
+  emit('selectToggled', props.card.id, isSelectedRef.value)
+}
+
+const groupHere = () => {
+  if (props.locked) {
+    logMessage('Locked! Cannot group.')
+    return
+  }
+  emit('groupHere', props.card.id)
+}
 
 const edit = async (event: Event) => {
   if (props.locked) {
@@ -299,6 +357,64 @@ const onKeyDown = (event: KeyboardEvent) => {
         : 'border-transparent'
     "
   >
+    <!-- Select / Group Icon Section (Straddling the top-left border) -->
+    <div
+      class="absolute -top-2 -left-2 z-10 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-full shadow-md flex flex-col items-center p-0.5"
+      :class="[
+        selectWrapperClass,
+        isSelectedRef && !showGroupHere
+          ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-600'
+          : '',
+      ]"
+    >
+      <!-- Select card button -->
+      <button
+        class="focus:outline-hidden rounded-full p-0.5 flex items-center justify-center transition-colors"
+        :class="[
+          props.locked ? 'cursor-default' : 'cursor-pointer',
+          isSelectedRef
+            ? 'text-emerald-500 dark:text-emerald-400'
+            : 'text-gray-300 dark:text-gray-500 hover:text-gray-500 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600',
+        ]"
+        :title="isSelectedRef ? t('dashboard.deselect') : t('dashboard.select')"
+        @click.stop="toggleSelect"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          class="w-3.5 h-3.5"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm13.36-1.814a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.74-5.25Z"
+            clip-rule="evenodd"
+          />
+        </svg>
+      </button>
+
+      <!-- Group here button (always visible on mobile when eligible, hover-only on desktop) -->
+      <button
+        v-if="showGroupHere"
+        class="focus:outline-hidden rounded-full p-0.5 items-center justify-center transition-colors mt-0.5 flex md:hidden md:group-hover:flex text-gray-300 dark:text-gray-500 hover:text-sky-500 dark:hover:text-sky-400 hover:bg-sky-100/60 dark:hover:bg-sky-950/60"
+        :class="[props.locked ? 'cursor-default' : 'cursor-pointer']"
+        :title="t('dashboard.groupHere') || 'Group here'"
+        @click.stop="groupHere"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke-width="1.75"
+          stroke="currentColor"
+          class="w-3.5 h-3.5"
+        >
+          <rect width="13" height="13" x="8" y="8" rx="2" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16V5a2 2 0 0 1 2-2h11" />
+        </svg>
+      </button>
+    </div>
+
     <!-- Pin Icon Section (Straddling the top-right border) -->
     <div class="absolute -top-2 -right-2 z-10" :class="pinWrapperClass">
       <button

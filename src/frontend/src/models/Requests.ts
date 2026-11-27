@@ -34,9 +34,28 @@ export interface PinMessageEvent {
   pin: boolean
 }
 
+export interface GroupPinEvent {
+  groupId: string
+  pin: boolean
+}
+
 export interface DeleteMessageEvent {
   msgId: string
   commentIds: string[]
+  groupId?: string
+}
+
+export type GroupCommand = 'create' | 'merge' | 'ungroup' | 'pop' | 'catchange'
+
+export interface GroupEvent {
+  cmd: GroupCommand
+  id: string
+  msgId?: string
+  messageIds?: string[]
+  groupIds?: string[]
+  cat?: string
+  pos?: number
+  undoGroupIds?: string[]
 }
 
 export type DeleteAllEvent = Record<string, never>
@@ -46,6 +65,7 @@ export interface CategoryChangeEvent {
   commentIds: string[]
   newcat: string
   oldcat: string
+  groupId?: string
 }
 
 export interface TimerEvent {
@@ -74,7 +94,9 @@ export interface RegisterResponse {
   users: OnlineUser[]
   messages: MessageResponse[]
   comments: MessageResponse[]
+  groups: GroupResponse[]
   pins: string[]
+  groupPins: string[]
   timerExpiresInSeconds: number
   boardExpiryUtcSeconds: number // Unix Timestamp Seconds
   boardCreatedAtUtcSeconds: number // Unix Timestamp Seconds
@@ -128,9 +150,25 @@ export interface PinMessageResponse {
   pin: boolean
 }
 
+export interface GroupPinResponse {
+  typ: 'gpin'
+  id: string
+  pin: boolean
+}
+
 export interface DeleteMessageResponse {
   typ: 'del'
   id: string
+  undoGroupIds?: string[]
+}
+
+export interface GroupResponse {
+  typ: 'grp'
+  id: string
+  msgIds: string[]
+  undoGroupIds: string[]
+  cat: string
+  pos: number
 }
 
 export interface DeleteAllResponse {
@@ -141,6 +179,7 @@ export interface CategoryChangeResponse {
   typ: 'catchng'
   id: string
   newcat: string
+  groupId?: string //TODO: Check if this is needed.
 }
 
 export interface TimerResponse {
@@ -164,7 +203,9 @@ export type SocketResponse =
   | MessageResponse
   | LikeMessageResponse
   | PinMessageResponse
+  | GroupPinResponse
   | DeleteMessageResponse
+  | GroupResponse
   | DeleteAllResponse
   | CategoryChangeResponse
   | UserJoiningResponse
@@ -187,8 +228,12 @@ export function toSocketResponse(json: unknown): SocketResponse | null {
         return obj as unknown as LikeMessageResponse
       case 'pin':
         return obj as unknown as PinMessageResponse
+      case 'gpin':
+        return obj as unknown as GroupPinResponse
       case 'del':
         return obj as unknown as DeleteMessageResponse
+      case 'grp':
+        return obj as unknown as GroupResponse
       case 'delall':
         return obj as unknown as DeleteAllResponse
       case 'catchng':
