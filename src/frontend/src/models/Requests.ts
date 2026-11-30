@@ -65,7 +65,6 @@ export interface CategoryChangeEvent {
   commentIds: string[]
   newcat: string
   oldcat: string
-  groupId?: string
 }
 
 export interface TimerEvent {
@@ -179,7 +178,6 @@ export interface CategoryChangeResponse {
   typ: 'catchng'
   id: string
   newcat: string
-  groupId?: string //TODO: Check if this is needed.
 }
 
 export interface TimerResponse {

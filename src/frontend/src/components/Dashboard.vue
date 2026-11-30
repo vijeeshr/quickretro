@@ -798,7 +798,6 @@ const onCategoryChanged = (pyl: CategoryChangeMessage) => {
     commentIds: commentIds,
     newcat: pyl.newCategoryId,
     oldcat: pyl.oldCategoryId,
-    groupId: pyl.groupId,
   })
 }
 
@@ -1477,13 +1476,6 @@ const onCategoryChangeResponse = (response: CategoryChangeResponse) => {
   let index = cards.value.findIndex(x => x.id === msgId)
   if (index !== -1) {
     cards.value[index].cat = newCat
-  }
-  // TODO: Check is this is needed now that GroupEvent has a command to update the category of all messages in a group.
-  if (response.groupId) {
-    const group = groups.value.find(candidate => candidate.id === response.groupId)
-    if (group) {
-      group.cat = newCat
-    }
   }
 
   // Update category of associated comments

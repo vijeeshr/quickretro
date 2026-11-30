@@ -711,7 +711,6 @@ type CategoryChangeEvent struct {
 	NewCategory string   `json:"newcat"`
 	OldCategory string   `json:"oldcat"`
 	CommentIds  []string `json:"commentIds"`
-	GroupId     string   `json:"groupId,omitempty"`
 }
 
 func (p *CategoryChangeEvent) Handle(e *Event, h *Hub) {
@@ -757,24 +756,9 @@ func (p *CategoryChangeEvent) Handle(e *Event, h *Hub) {
 		return
 	}
 
-	if p.GroupId != "" {
-		if len(p.GroupId) > MaxIdSizeBytes || !isBoardOwner {
-			slog.Warn("Non-owner or invalid group category change", "board", e.Group, "groupId", p.GroupId, "user", e.By)
-			return
-		}
-		member, memberOk := h.redis.IsMessageInGroup(e.Group, p.GroupId, msg.Id)
-		if !memberOk || !member {
-			slog.Warn("Message is not a member of group category change", "board", e.Group, "groupId", p.GroupId, "msgId", msg.Id)
-			return
-		}
-	}
-
 	// Execute
 	commentIds := getValidComments(h, msg, p.CommentIds)
 	updated := h.redis.UpdateCategory(p.NewCategory, p.MessageId, commentIds)
-	if updated && p.GroupId != "" {
-		updated = h.redis.UpdateGroupCategory(e.Group, p.GroupId, p.NewCategory)
-	}
 
 	// Publish to Redis (for broadcasting)
 	// *Message is nil as all message details need not be broadcasted. Event details should be enough.
@@ -785,7 +769,7 @@ func (p *CategoryChangeEvent) Handle(e *Event, h *Hub) {
 func (p *CategoryChangeEvent) Broadcast(e *Event, m *Message, h *Hub) {
 	// Transform to Outgoing format
 	// We can trust the "p" *CategoryChangeResponse payload here. The Handle must have validated it. Don't want to add another field in BroadcastArgs{}.
-	response := &CategoryChangeResponse{Type: "catchng", MessageId: p.MessageId, NewCategory: p.NewCategory, GroupId: p.GroupId}
+	response := &CategoryChangeResponse{Type: "catchng", MessageId: p.MessageId, NewCategory: p.NewCategory}
 
 	clients := h.clients[e.Group]
 	for client := range clients {
@@ -1018,6 +1002,7 @@ func isMessage(msg *Message) bool {
 	return msg.ParentId == ""
 }
 
+// Todo: Check if getCommentIdsForMessages() can be used to get comments for messages instead of relying on frontend for commentIds.
 // Helper: return only comments that belong to this message
 func getValidComments(h *Hub, msg *Message, ids []string) []string {
 	if len(ids) == 0 {

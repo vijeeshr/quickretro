@@ -107,7 +107,6 @@ type CategoryChangeResponse struct {
 	Type        string `json:"typ"`
 	MessageId   string `json:"id"`
 	NewCategory string `json:"newcat"`
-	GroupId     string `json:"groupId,omitempty"`
 }
 
 type TimerResponse struct {

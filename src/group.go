@@ -144,7 +144,7 @@ func (p *GroupEvent) handleCreate(e *Event, h *Hub) {
 	if !ok {
 		return
 	}
-	if !h.redis.UpdateGroupMessageCategories(group.Category, group.MessageIds) {
+	if !h.redis.UpdateGroupMessageCategories(e.Group, group.Category, group.MessageIds) {
 		return
 	}
 
@@ -239,7 +239,7 @@ func (p *GroupEvent) handleMerge(e *Event, h *Hub) {
 	if !ok {
 		return
 	}
-	if !h.redis.UpdateGroupMessageCategories(group.Category, group.MessageIds) {
+	if !h.redis.UpdateGroupMessageCategories(e.Group, group.Category, group.MessageIds) {
 		return
 	}
 
@@ -325,7 +325,7 @@ func (p *GroupEvent) handleCatChange(e *Event, h *Hub) {
 	if !h.redis.UpdateGroupCategory(e.Group, p.Id, p.Category) {
 		return
 	}
-	if !h.redis.UpdateGroupMessageCategories(p.Category, messageIds) {
+	if !h.redis.UpdateGroupMessageCategories(e.Group, p.Category, messageIds) {
 		return
 	}
 
@@ -447,19 +447,62 @@ func (c *RedisConnector) SaveGroup(boardId string, group Group, undoGroupIds []s
 	return group, true
 }
 
-// UpdateGroupMessageCategories keeps every card in a group in the group's category.
-func (c *RedisConnector) UpdateGroupMessageCategories(category string, messageIds []string) bool {
+// UpdateGroupMessageCategories keeps every card in a group (and its associated
+// comments) in the group's category.
+func (c *RedisConnector) UpdateGroupMessageCategories(boardId, category string, messageIds []string) bool {
+	if len(messageIds) == 0 {
+		return true
+	}
+
+	commentIds, ok := c.getCommentIdsForMessages(boardId, messageIds)
+	if !ok {
+		return false
+	}
+
 	_, err := c.client.Pipelined(c.ctx, func(pipe redis.Pipeliner) error {
 		for _, messageId := range messageIds {
 			pipe.HSet(c.ctx, msgKey(messageId), "category", category)
 		}
+		for _, commentId := range commentIds {
+			pipe.HSet(c.ctx, msgKey(commentId), "category", category)
+		}
 		return nil
 	})
 	if err != nil {
-		slog.Error("Failed to update grouped message categories", "category", category, "messageIds", messageIds, "err", err)
+		slog.Error("Failed to update grouped message categories", "board", boardId, "category", category, "messageIds", messageIds, "err", err)
 		return false
 	}
 	return true
+}
+
+// Todo: Move to redis.go
+func (c *RedisConnector) getCommentIdsForMessages(boardId string, messageIds []string) ([]string, bool) {
+	allCommentIds, err := c.client.SMembers(c.ctx, boardCmtsKey(boardId)).Result()
+	if err != nil {
+		slog.Error("Failed getting board comment IDs from Redis", "board", boardId, "err", err)
+		return nil, false
+	}
+	if len(allCommentIds) == 0 {
+		return nil, true
+	}
+
+	comments, ok := c.GetMessagesByIds(allCommentIds, boardId)
+	if !ok {
+		return nil, false
+	}
+
+	messageIdSet := make(map[string]struct{}, len(messageIds))
+	for _, id := range messageIds {
+		messageIdSet[id] = struct{}{}
+	}
+
+	var matched []string
+	for _, comment := range comments {
+		if _, exists := messageIdSet[comment.ParentId]; exists {
+			matched = append(matched, comment.Id)
+		}
+	}
+	return matched, true
 }
 
 func (c *RedisConnector) DeleteGroup(boardId, groupId string) bool {
