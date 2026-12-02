@@ -18,6 +18,7 @@ type RegisterResponse struct {
 	Messages                  []MessageResponse `json:"messages"`
 	Comments                  []MessageResponse `json:"comments"`
 	Pins                      []string          `json:"pins"`
+	GroupPins                 []string          `json:"groupPins"`
 	BoardCreatedAtUtcSeconds  int64             `json:"boardCreatedAtUtcSeconds"`
 	BoardExpiryTimeUtcSeconds int64             `json:"boardExpiryUtcSeconds"` // Unix Timestamp Seconds
 	TimerExpiresInSeconds     uint16            `json:"timerExpiresInSeconds"` // uint16 since we are restricting timer to max 1 hour (3600 seconds)
@@ -153,13 +154,43 @@ type TypedResponse struct {
 	Xid  string `json:"xid"`
 }
 
-type PinMessageEvent struct {
-	MessageId string `json:"msgId"`
-	Pin       bool   `json:"pin"`
+type PinEvent struct {
+	ItemId string `json:"itemId"`
+	Pin    bool   `json:"pin"`
 }
 
-type PinMessageResponse struct {
+type PinResponse struct {
 	Type string `json:"typ"`
 	Id   string `json:"id"`
 	Pin  bool   `json:"pin"`
+}
+
+type GroupCommand string
+
+const (
+	GroupCmdCreate    GroupCommand = "create"
+	GroupCmdMerge     GroupCommand = "merge"
+	GroupCmdUngroup   GroupCommand = "ungroup"
+	GroupCmdPop       GroupCommand = "pop"
+	GroupCmdCatChange GroupCommand = "catchange"
+)
+
+type GroupEvent struct {
+	Cmd          GroupCommand `json:"cmd"`
+	Id           string       `json:"id"`
+	MessageId    string       `json:"msgId,omitempty"`
+	MessageIds   []string     `json:"messageIds,omitempty"`
+	GroupIds     []string     `json:"groupIds,omitempty"`
+	Category     string       `json:"cat,omitempty"`
+	Position     int          `json:"pos,omitempty"`
+	UndoGroupIds []string     `json:"undoGroupIds,omitempty"`
+}
+
+type GroupResponse struct {
+	Type         string   `json:"typ"`
+	Id           string   `json:"id"`
+	MessageIds   []string `json:"messageIds"`
+	UndoGroupIds []string `json:"undoGroupIds"`
+	Category     string   `json:"cat"`
+	Position     int      `json:"pos"`
 }

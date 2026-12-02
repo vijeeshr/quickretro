@@ -19,10 +19,8 @@ import {
   DeleteMessageResponse,
   LikeMessageEvent,
   LikeMessageResponse,
-  PinMessageEvent,
-  PinMessageResponse,
-  GroupPinEvent,
-  GroupPinResponse,
+  PinEvent,
+  PinResponse,
   TimerResponse,
   TimerEvent,
   CategoryChangeEvent,
@@ -686,14 +684,10 @@ const onLiked = (likeMessage: LikeMessage) => {
   dispatchEvent<LikeMessageEvent>('like', { msgId: likeMessage.msgId, like: likeMessage.like })
 }
 
-const onPinToggled = (msgId: string) => {
-  const isPinned = pinnedMessageIds.value.has(msgId)
-  dispatchEvent<PinMessageEvent>('pin', { msgId, pin: !isPinned })
-}
-
-const onGroupPinToggled = (groupId: string) => {
-  const isPinned = pinnedGroupIds.value.has(groupId)
-  dispatchEvent<GroupPinEvent>('gpin', { groupId, pin: !isPinned })
+const onPinToggled = (itemId: string) => {
+  const isGroup = groups.value.some(g => g.id === itemId)
+  const isPinned = isGroup ? pinnedGroupIds.value.has(itemId) : pinnedMessageIds.value.has(itemId)
+  dispatchEvent<PinEvent>('pin', { itemId, pin: !isPinned })
 }
 
 const onSelectToggled = (cardIds: string | string[], isSelected: boolean) => {
@@ -1505,19 +1499,14 @@ const onLikeMessageResponse = (response: LikeMessageResponse) => {
   }
 }
 
-const onPinMessageResponse = (response: PinMessageResponse) => {
+const onPinResponse = (response: PinResponse) => {
+  const targetSet = groups.value.some(g => g.id === response.id)
+    ? pinnedGroupIds.value
+    : pinnedMessageIds.value
   if (response.pin) {
-    pinnedMessageIds.value.add(response.id)
+    targetSet.add(response.id)
   } else {
-    pinnedMessageIds.value.delete(response.id)
-  }
-}
-
-const onGroupPinResponse = (response: GroupPinResponse) => {
-  if (response.pin) {
-    pinnedGroupIds.value.add(response.id)
-  } else {
-    pinnedGroupIds.value.delete(response.id)
+    targetSet.delete(response.id)
   }
 }
 
@@ -1724,10 +1713,7 @@ const socketOnMessage = (event: MessageEvent<string>) => {
         onLikeMessageResponse(response)
         break
       case 'pin':
-        onPinMessageResponse(response)
-        break
-      case 'gpin':
-        onGroupPinResponse(response)
+        onPinResponse(response)
         break
       case 'timer':
         onTimerResponse(response)
@@ -3305,7 +3291,7 @@ onUnmounted(() => {
               }"
               @updated="onUpdated"
               @deleted="onDeleted"
-              @pin-toggled="onGroupPinToggled"
+              @pin-toggled="onPinToggled"
               @select-toggled="onSelectToggled"
               @group-here="onGroupHere"
               @ungroup="onUngroup"

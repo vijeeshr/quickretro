@@ -71,12 +71,12 @@ func TestGetHandler_ValidType(t *testing.T) {
 	}
 }
 
-func TestGetHandler_GroupPinEvent(t *testing.T) {
+func TestGetHandler_PinEvent(t *testing.T) {
 	event := &Event{
-		Type: "gpin",
-		Payload: marshalPayload(t, GroupPinEvent{
-			GroupId: "grp123",
-			Pin:     true,
+		Type: "pin",
+		Payload: marshalPayload(t, PinEvent{
+			ItemId: "item123",
+			Pin:    true,
 		}),
 	}
 
@@ -89,13 +89,13 @@ func TestGetHandler_GroupPinEvent(t *testing.T) {
 		t.Fatal("expected handler, got nil")
 	}
 
-	gpinEvent, ok := h.(*GroupPinEvent)
+	pinEvent, ok := h.(*PinEvent)
 	if !ok {
-		t.Fatalf("expected *GroupPinEvent, got %T", h)
+		t.Fatalf("expected *PinEvent, got %T", h)
 	}
 
-	if gpinEvent.GroupId != "grp123" || !gpinEvent.Pin {
-		t.Errorf("unexpected GroupPinEvent values: %+v", gpinEvent)
+	if pinEvent.ItemId != "item123" || !pinEvent.Pin {
+		t.Errorf("unexpected PinEvent values: %+v", pinEvent)
 	}
 }
 

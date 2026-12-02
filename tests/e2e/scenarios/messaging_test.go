@@ -1531,7 +1531,7 @@ func TestPinning(t *testing.T) {
 		// Owner pins message
 		require.NoError(t, userA.PinMessage(msgId, true))
 
-		var pinRes harness.PinMessageResponse
+		var pinRes harness.PinResponse
 		// Owner gets the broadcast
 		userA.MustWaitForEvent(t, "pin", &pinRes)
 		require.Equal(t, msgId, pinRes.Id)
@@ -1596,7 +1596,7 @@ func TestPinning(t *testing.T) {
 	t.Run("Pins are included in registration response", func(t *testing.T) {
 		// Owner pins message again
 		require.NoError(t, userA.PinMessage(msgId, true))
-		var pinRes harness.PinMessageResponse
+		var pinRes harness.PinResponse
 		userA.MustWaitForEvent(t, "pin", &pinRes)
 		userB.MustWaitForEvent(t, "pin", &pinRes)
 

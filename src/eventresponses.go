@@ -64,13 +64,7 @@ type MessageResponse struct {
 	OfflineLikes int64  `json:"offline_likes"`
 }
 
-type PinMessageResponse struct {
-	Type string `json:"typ"`
-	Id   string `json:"id"`
-	Pin  bool   `json:"pin"`
-}
-
-type GroupPinResponse struct {
+type PinResponse struct {
 	Type string `json:"typ"`
 	Id   string `json:"id"`
 	Pin  bool   `json:"pin"`

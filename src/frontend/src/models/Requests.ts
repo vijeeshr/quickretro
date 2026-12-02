@@ -29,13 +29,8 @@ export interface LikeMessageEvent {
   offline_likes?: number
 }
 
-export interface PinMessageEvent {
-  msgId: string
-  pin: boolean
-}
-
-export interface GroupPinEvent {
-  groupId: string
+export interface PinEvent {
+  itemId: string
   pin: boolean
 }
 
@@ -143,14 +138,8 @@ export interface LikeMessageResponse {
   offline_likes: number
 }
 
-export interface PinMessageResponse {
+export interface PinResponse {
   typ: 'pin'
-  id: string
-  pin: boolean
-}
-
-export interface GroupPinResponse {
-  typ: 'gpin'
   id: string
   pin: boolean
 }
@@ -200,8 +189,7 @@ export type SocketResponse =
   | SettingsResponse
   | MessageResponse
   | LikeMessageResponse
-  | PinMessageResponse
-  | GroupPinResponse
+  | PinResponse
   | DeleteMessageResponse
   | GroupResponse
   | DeleteAllResponse
@@ -225,9 +213,7 @@ export function toSocketResponse(json: unknown): SocketResponse | null {
       case 'like':
         return obj as unknown as LikeMessageResponse
       case 'pin':
-        return obj as unknown as PinMessageResponse
-      case 'gpin':
-        return obj as unknown as GroupPinResponse
+        return obj as unknown as PinResponse
       case 'del':
         return obj as unknown as DeleteMessageResponse
       case 'grp':

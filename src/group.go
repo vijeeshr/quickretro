@@ -371,45 +371,6 @@ func (p *GroupEvent) Broadcast(e *Event, _ *Message, h *Hub) {
 		}
 	}
 }
-
-type GroupPinEvent struct {
-	GroupId string `json:"groupId"`
-	Pin     bool   `json:"pin"`
-}
-
-func (p *GroupPinEvent) Handle(e *Event, h *Hub) {
-	if p.GroupId == "" || len(p.GroupId) > MaxIdSizeBytes {
-		slog.Warn("Invalid group pin event", "board", e.Group, "groupId", p.GroupId)
-		return
-	}
-	if h.redis.IsBoardLocked(e.Group) {
-		slog.Warn("Cannot pin group in read-only board", "board", e.Group)
-		return
-	}
-	if !h.redis.IsBoardOwner(e.Group, e.By) {
-		slog.Warn("Non-owner cannot pin group", "board", e.Group, "user", e.By)
-		return
-	}
-	if _, exists := h.redis.GetGroupMetadata(e.Group, p.GroupId); !exists {
-		slog.Warn("Cannot pin missing group", "board", e.Group, "groupId", p.GroupId)
-		return
-	}
-	if !h.redis.UpdateGroupPin(e.Group, p.GroupId, p.Pin) {
-		return
-	}
-	h.redis.Publish(e.Group, &BroadcastArgs{Event: e})
-}
-
-func (p *GroupPinEvent) Broadcast(e *Event, _ *Message, h *Hub) {
-	response := GroupPinResponse{Type: "gpin", Id: p.GroupId, Pin: p.Pin}
-	for client := range h.clients[e.Group] {
-		select {
-		case client.send <- response:
-		default:
-			client.hub.unregister <- client
-		}
-	}
-}
 func (c *RedisConnector) SaveGroup(boardId string, group Group, undoGroupIds []string) (Group, bool) {
 	meta, exists := c.GetGroupMetadata(boardId, group.Id)
 	if exists {

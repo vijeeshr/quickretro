@@ -534,16 +534,21 @@ func (p *LikeMessageEvent) Broadcast(e *Event, m *Message, h *Hub) {
 	}
 }
 
-type PinMessageEvent struct {
-	MessageId string `json:"msgId"`
-	Pin       bool   `json:"pin"`
+type PinEvent struct {
+	ItemId string `json:"itemId"`
+	Pin    bool   `json:"pin"`
 }
 
-func (p *PinMessageEvent) Handle(e *Event, h *Hub) {
+func (p *PinEvent) Handle(e *Event, h *Hub) {
 	// Validate
+	if p.ItemId == "" || len(p.ItemId) > MaxIdSizeBytes {
+		slog.Warn("Invalid pin event", "board", e.Group, "itemId", p.ItemId)
+		return
+	}
+
 	b, ok := h.redis.GetBoard(e.Group)
 	if !ok {
-		slog.Warn("Cannot find board when handling PinMessageEvent", "board", e.Group)
+		slog.Warn("Cannot find board when handling PinEvent", "board", e.Group)
 		return
 	}
 
@@ -557,31 +562,37 @@ func (p *PinMessageEvent) Handle(e *Event, h *Hub) {
 		return
 	}
 
-	msg, exists := h.redis.GetMessage(p.MessageId) // Todo: Check if fetching a message is needed for a pin. Can avoid extra calls. Also BroadcastArgs.Message may not be needed here if removed.
-	if !exists {
-		slog.Warn("Message doesn't exist in PinMessageEvent handle", "msgId", p.MessageId)
+	if msg, exists := h.redis.GetMessage(p.ItemId); exists {
+		if msg.Group != e.Group {
+			slog.Warn("Mismatched message/board in PinEvent handle", "board", e.Group, "itemId", p.ItemId)
+			return
+		}
+		if !isMessage(msg) {
+			slog.Warn("Cannot pin comment in PinEvent handle", "itemId", p.ItemId)
+			return
+		}
+		if !h.redis.UpdateMessagePin(b.Id, msg.Id, p.Pin) {
+			return
+		}
+		h.redis.Publish(e.Group, &BroadcastArgs{Event: e})
 		return
 	}
 
-	if !isMessage(msg) {
-		slog.Warn("Cannot pin comment in PinMessageEvent handle", "msgId", p.MessageId)
+	if _, exists := h.redis.GetGroupMetadata(e.Group, p.ItemId); exists {
+		if !h.redis.UpdateGroupPin(b.Id, p.ItemId, p.Pin) {
+			return
+		}
+		h.redis.Publish(e.Group, &BroadcastArgs{Event: e})
 		return
 	}
 
-	// Execute
-	pinned := h.redis.UpdateMessagePin(b.Id, msg.Id, p.Pin)
-	if !pinned {
-		return
-	}
-	// Publish to Redis (for broadcasting)
-	if pinned {
-		h.redis.Publish(msg.Group, &BroadcastArgs{Message: msg, Event: e})
-	}
+	slog.Warn("Item doesn't exist in PinEvent handle", "board", e.Group, "itemId", p.ItemId)
 }
-func (p *PinMessageEvent) Broadcast(e *Event, m *Message, h *Hub) {
-	response := &PinMessageResponse{
+
+func (p *PinEvent) Broadcast(e *Event, _ *Message, h *Hub) {
+	response := &PinResponse{
 		Type: "pin",
-		Id:   p.MessageId,
+		Id:   p.ItemId,
 		Pin:  p.Pin,
 	}
 
