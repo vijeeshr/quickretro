@@ -17,6 +17,7 @@ type RegisterResponse struct {
 	Users                     []UserDetails     `json:"users"`
 	Messages                  []MessageResponse `json:"messages"`
 	Comments                  []MessageResponse `json:"comments"`
+	Groups                    []GroupResponse   `json:"groups"`
 	Pins                      []string          `json:"pins"`
 	GroupPins                 []string          `json:"groupPins"`
 	BoardCreatedAtUtcSeconds  int64             `json:"boardCreatedAtUtcSeconds"`
@@ -77,9 +78,12 @@ type MessageResponse struct {
 type DeleteMessageEvent struct {
 	MessageId  string   `json:"msgId"`      // MessageId or CommentId
 	CommentIds []string `json:"commentIds"` // Only used when deleting a top-level message i.e. when MessageId represents a message and not a comment.
+	GroupId    string   `json:"groupId,omitempty"`
 }
 type DeleteMessageResponse struct {
-	Id string `json:"id"`
+	Type         string   `json:"typ"`
+	Id           string   `json:"id"`
+	UndoGroupIds []string `json:"undoGroupIds,omitempty"`
 }
 
 type DeleteAllEvent struct{}
@@ -189,7 +193,7 @@ type GroupEvent struct {
 type GroupResponse struct {
 	Type         string   `json:"typ"`
 	Id           string   `json:"id"`
-	MessageIds   []string `json:"messageIds"`
+	MessageIds   []string `json:"msgIds"`
 	UndoGroupIds []string `json:"undoGroupIds"`
 	Category     string   `json:"cat"`
 	Position     int      `json:"pos"`

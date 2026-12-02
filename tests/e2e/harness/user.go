@@ -164,6 +164,15 @@ func (u *TestUser) DeleteMessageWithComments(msgId string, commentIds ...string)
 	return u.deleteMessage(msgId, commentIds)
 }
 
+func (u *TestUser) DeleteGroupedMessage(msgId, groupId string, commentIds ...string) error {
+	delEv := DeleteMessageEvent{
+		MessageId:  msgId,
+		CommentIds: commentIds,
+		GroupId:    groupId,
+	}
+	return u.SendEvent("del", delEv)
+}
+
 func (u *TestUser) DeleteComment(cmtId string) error {
 	return u.deleteMessage(cmtId, nil)
 }
