@@ -155,11 +155,11 @@ export default {
     download: {
       jsonTooltip: 'Download as JSON',
     },
-    groupHere: 'Group here',
-    ungroup: 'Undo grouping',
+    groupHere: 'Group/Merge cards here',
+    ungroup: 'Undo Group',
     popout: 'Remove from group',
     groupExceedsSize: 'Group too big! Exceeds message size limit',
-    select: 'Select',
+    select: 'Select card to group/merge',
     deselect: 'Deselect',
   },
   transferOwnership: {
