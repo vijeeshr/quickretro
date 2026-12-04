@@ -155,6 +155,14 @@ export default {
     download: {
       jsonTooltip: 'Unduh sebagai JSON',
     },
+    group: {
+      create: 'Kelompokkan/gabungkan kartu di sini',
+      undo: 'Batalkan pengelompokan',
+      popout: 'Hapus dari grup',
+      groupExceedsSize: 'Grup terlalu besar! Melebihi batas ukuran pesan',
+      select: 'Pilih kartu untuk dikelompokkan/digabungkan',
+      deselect: 'Batalkan pilihan',
+    },
   },
   transferOwnership: {
     tooltip: 'Transfer kepemilikan papan',

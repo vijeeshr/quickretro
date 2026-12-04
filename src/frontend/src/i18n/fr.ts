@@ -152,6 +152,14 @@ export default {
     download: {
       jsonTooltip: 'Télécharger au format JSON',
     },
+    group: {
+      create: 'Regrouper/fusionner les cartes ici',
+      undo: 'Annuler le regroupement',
+      popout: 'Retirer du groupe',
+      groupExceedsSize: 'Groupe trop volumineux ! La taille maximale du message est dépassée',
+      select: 'Sélectionner les cartes à regrouper/fusionner',
+      deselect: 'Désélectionner',
+    },
   },
   transferOwnership: {
     tooltip: 'Transférer la propriété du tableau',

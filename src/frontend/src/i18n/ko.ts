@@ -152,6 +152,14 @@ export default {
     download: {
       jsonTooltip: 'JSON으로 다운로드',
     },
+    group: {
+      create: '여기에서 카드를 그룹화/병합',
+      undo: '그룹화 취소',
+      popout: '그룹에서 제거',
+      groupExceedsSize: '그룹이 너무 큽니다! 메시지 크기 제한을 초과했습니다',
+      select: '그룹화/병합할 카드 선택',
+      deselect: '선택 해제',
+    },
   },
   transferOwnership: {
     tooltip: '보드 소유권 이전',

@@ -155,6 +155,14 @@ export default {
     download: {
       jsonTooltip: 'Pobierz jako JSON',
     },
+    group: {
+      create: 'Grupuj/scalaj karty tutaj',
+      undo: 'Cofnij grupowanie',
+      popout: 'Usuń z grupy',
+      groupExceedsSize: 'Grupa jest za duża! Przekroczono limit rozmiaru wiadomości',
+      select: 'Wybierz karty do grupowania/scalania',
+      deselect: 'Odznacz',
+    },
   },
   transferOwnership: {
     tooltip: 'Przekaż własność tablicy',

@@ -152,6 +152,14 @@ export default {
     download: {
       jsonTooltip: 'Descarregar como JSON',
     },
+    group: {
+      create: 'Agrupar/fundir cartões aqui',
+      undo: 'Anular agrupamento',
+      popout: 'Remover do grupo',
+      groupExceedsSize: 'Grupo demasiado grande! Excede o limite de tamanho da mensagem',
+      select: 'Selecione os cartões para agrupar/fundir',
+      deselect: 'Desmarcar',
+    },
   },
   transferOwnership: {
     tooltip: 'Transferir propriedade do quadro',
