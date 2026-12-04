@@ -1,6 +1,5 @@
 export default {
   common: {
-    delete: 'Delete',
     anonymous: 'Anonymous',
     minutes: 'Minutes',
     seconds: 'Seconds',
@@ -155,12 +154,14 @@ export default {
     download: {
       jsonTooltip: 'Download as JSON',
     },
-    groupHere: 'Group/Merge cards here',
-    ungroup: 'Undo Group',
-    popout: 'Remove from group',
-    groupExceedsSize: 'Group too big! Exceeds message size limit',
-    select: 'Select card to group/merge',
-    deselect: 'Deselect',
+    group: {
+      create: 'Group/Merge cards here',
+      undo: 'Undo Group',
+      popout: 'Remove from group',
+      groupExceedsSize: 'Group too big! Exceeds message size limit',
+      select: 'Select card to group/merge',
+      deselect: 'Deselect',
+    },
   },
   transferOwnership: {
     tooltip: 'Transfer board ownership',

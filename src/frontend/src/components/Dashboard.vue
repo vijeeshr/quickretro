@@ -728,7 +728,7 @@ const onGroupHere = (target: GroupHereTarget) => {
       groupIds: affectedGroupIds,
     }
     if (exceedsEventRequestMaxSize<GroupEvent>('grp', payload)) {
-      toast.error(t('dashboard.groupExceedsSize'))
+      toast.error(t('dashboard.group.groupExceedsSize'))
       return
     }
     dispatchEvent<GroupEvent>('grp', payload)
@@ -745,7 +745,7 @@ const onGroupHere = (target: GroupHereTarget) => {
       pos: Math.max(0, position),
     }
     if (exceedsEventRequestMaxSize<GroupEvent>('grp', payload)) {
-      toast.error(t('dashboard.groupExceedsSize'))
+      toast.error(t('dashboard.group.groupExceedsSize'))
       return
     }
     dispatchEvent<GroupEvent>('grp', payload)

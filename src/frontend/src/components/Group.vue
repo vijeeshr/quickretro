@@ -315,14 +315,15 @@ watch(
       ]"
     >
       <button
-        class="focus:outline-hidden rounded-full p-0.5 flex items-center justify-center transition-colors"
+        class="group/tooltip relative focus:outline-hidden rounded-full p-0.5 flex items-center justify-center transition-colors"
         :class="[
           props.locked ? 'cursor-default' : 'cursor-pointer',
           isSelectedRef
             ? 'text-emerald-500 dark:text-emerald-400'
             : 'text-gray-300 dark:text-gray-500 hover:text-gray-500 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600',
         ]"
-        :title="isSelectedRef ? t('dashboard.deselect') : t('dashboard.select')"
+        :aria-label="isSelectedRef ? t('dashboard.group.deselect') : t('dashboard.group.select')"
+        :aria-describedby="`group-select-tooltip-${props.id}`"
         @click.stop="toggleSelect"
       >
         <svg
@@ -337,12 +338,20 @@ watch(
             clip-rule="evenodd"
           />
         </svg>
+        <span
+          :id="`group-select-tooltip-${props.id}`"
+          role="tooltip"
+          class="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 z-20 whitespace-nowrap rounded-md bg-gray-900 dark:bg-gray-800 px-2 py-1 text-xs font-medium text-white shadow-md opacity-0 transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus-visible/tooltip:opacity-100"
+        >
+          {{ isSelectedRef ? t('dashboard.group.deselect') : t('dashboard.group.select') }}
+        </span>
       </button>
       <button
         v-if="showGroupHere"
-        class="focus:outline-hidden rounded-full p-0.5 items-center justify-center transition-colors mt-0.5 flex md:hidden md:group-hover/card-group:flex text-gray-300 dark:text-gray-500 hover:text-sky-500 dark:hover:text-sky-400 hover:bg-sky-100/60 dark:hover:bg-sky-950/60"
+        class="group/tooltip relative focus:outline-hidden rounded-full p-0.5 items-center justify-center transition-colors mt-0.5 flex md:hidden md:group-hover/card-group:flex text-gray-300 dark:text-gray-500 hover:text-sky-500 dark:hover:text-sky-400 hover:bg-sky-100/60 dark:hover:bg-sky-950/60"
         :class="[props.locked ? 'cursor-default' : 'cursor-pointer']"
-        :title="t('dashboard.groupHere')"
+        :aria-label="t('dashboard.group.create')"
+        :aria-describedby="`group-here-tooltip-${props.id}`"
         @click.stop="groupHere"
       >
         <svg
@@ -356,12 +365,20 @@ watch(
             d="M20.894 17.553a1 1 0 0 1 -.447 1.341l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 .894 -1.788l7.553 3.774l7.554 -3.775a1 1 0 0 1 1.341 .447m0 -4a1 1 0 0 1 -.447 1.341l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 .894 -1.788l7.552 3.775l7.554 -3.775a1 1 0 0 1 1.341 .447m0 -4a1 1 0 0 1 -.447 1.341l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 .894 -1.788l7.552 3.775l7.554 -3.775a1 1 0 0 1 1.341 .447m-8.887 -8.552q .056 0 .111 .007l.111 .02l.086 .024l.012 .006l.012 .002l.029 .014l.05 .019l.016 .009l.012 .005l8 4a1 1 0 0 1 0 1.788l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 0 -1.788l8 -4l.011 -.005l.018 -.01l.078 -.032l.011 -.002l.013 -.006l.086 -.024l.11 -.02l.056 -.005z"
           />
         </svg>
+        <span
+          :id="`group-here-tooltip-${props.id}`"
+          role="tooltip"
+          class="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 z-20 whitespace-nowrap rounded-md bg-gray-900 dark:bg-gray-800 px-2 py-1 text-xs font-medium text-white shadow-md opacity-0 transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus-visible/tooltip:opacity-100"
+        >
+          {{ t('dashboard.group.create') }}
+        </span>
       </button>
       <button
         v-if="canManage && !props.locked"
-        class="focus:outline-hidden rounded-full p-0.5 items-center justify-center transition-colors mt-0.5 flex md:hidden md:group-hover/card-group:flex text-gray-300 dark:text-gray-500 hover:text-sky-500 dark:hover:text-sky-400 hover:bg-sky-100/60 dark:hover:bg-sky-950/60"
+        class="group/tooltip relative focus:outline-hidden rounded-full p-0.5 items-center justify-center transition-colors mt-0.5 flex md:hidden md:group-hover/card-group:flex text-gray-300 dark:text-gray-500 hover:text-sky-500 dark:hover:text-sky-400 hover:bg-sky-100/60 dark:hover:bg-sky-950/60"
         :class="[props.locked ? 'cursor-default' : 'cursor-pointer']"
-        :title="t('dashboard.ungroup') || 'Ungroup messages'"
+        :aria-label="t('dashboard.group.undo')"
+        :aria-describedby="`group-ungroup-tooltip-${props.id}`"
         @click="ungroup"
       >
         <svg
@@ -381,6 +398,13 @@ watch(
           <path d="M22 22l-5 -5" class="text-red-500" />
           <path d="M17 22l5 -5" class="text-red-500" />
         </svg>
+        <span
+          :id="`group-ungroup-tooltip-${props.id}`"
+          role="tooltip"
+          class="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 z-20 whitespace-nowrap rounded-md bg-gray-900 dark:bg-gray-800 px-2 py-1 text-xs font-medium text-white shadow-md opacity-0 transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus-visible/tooltip:opacity-100"
+        >
+          {{ t('dashboard.group.undo') }}
+        </span>
       </button>
     </div>
 
@@ -465,14 +489,15 @@ watch(
         </div>
 
         <!-- Individual Message Action Panel -->
-        <div class="flex items-center justify-between gap-1 text-gray-400 min-w-0 overflow-hidden">
+        <div class="flex items-center justify-between gap-1 text-gray-400 min-w-0">
           <!-- Left actions: Delete, Pop-out -->
           <div class="flex items-center space-x-1 shrink-0">
             <!-- Pop-Out Button -->
             <button
               v-if="canManage"
-              class="p-0.5 rounded-md hover:text-gray-600 dark:hover:text-gray-200 transition-colors focus:outline-hidden cursor-pointer"
-              :title="t('dashboard.popout')"
+              class="group/tooltip relative p-0.5 rounded-md hover:text-gray-600 dark:hover:text-gray-200 transition-colors focus:outline-hidden cursor-pointer"
+              :aria-label="t('dashboard.group.popout')"
+              :aria-describedby="`group-popout-tooltip-${props.id}-${card.id}`"
               @click.stop="popoutMessage(card)"
             >
               <svg
@@ -491,6 +516,13 @@ watch(
                 <path d="M12 11v-7" />
                 <path d="M9 7l3 -3l3 3" />
               </svg>
+              <span
+                :id="`group-popout-tooltip-${props.id}-${card.id}`"
+                role="tooltip"
+                class="pointer-events-none absolute bottom-full left-0 mb-1.5 z-20 whitespace-nowrap rounded-md bg-gray-900 dark:bg-gray-800 px-2 py-1 text-xs font-medium text-white shadow-md opacity-0 transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus-visible/tooltip:opacity-100"
+              >
+                {{ t('dashboard.group.popout') }}
+              </span>
             </button>
           </div>
 
@@ -591,7 +623,7 @@ watch(
       <!-- <button
         v-if="canManage"
         class="relative inline-flex ml-1 min-w-0 shrink cursor-pointer text-gray-500 hover:text-sky-500 dark:text-gray-200 dark:hover:text-sky-400 focus:outline-hidden"
-        :title="t('dashboard.ungroup') || 'Ungroup messages'"
+        :title="t('dashboard.group.undo')"
         @click="ungroup"
       >
         <svg
