@@ -323,6 +323,7 @@ func (c *RedisConnector) BoardExists(boardId string) bool {
 	return true
 }
 
+// Todo: Check is an HMGET wrapper is needed when callers need only specific fields.
 func (c *RedisConnector) GetBoard(boardId string) (*Board, bool) {
 	var b Board
 	key := boardKey(boardId)

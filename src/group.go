@@ -54,11 +54,16 @@ type GroupEvent struct {
 }
 
 func (p *GroupEvent) Handle(e *Event, h *Hub) {
-	if h.redis.IsBoardLocked(e.Group) {
+	b, ok := h.redis.GetBoard(e.Group)
+	if !ok {
+		slog.Warn("Cannot find board when handling GroupEvent", "board", e.Group)
+		return
+	}
+	if b.Lock {
 		slog.Warn("Cannot perform group action in read-only board", "board", e.Group, "cmd", p.Cmd)
 		return
 	}
-	if !h.redis.IsBoardOwner(e.Group, e.By) {
+	if b.Owner != e.By {
 		slog.Warn("Non-owner cannot perform group action", "board", e.Group, "user", e.By, "cmd", p.Cmd)
 		return
 	}

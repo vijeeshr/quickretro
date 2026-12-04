@@ -17,17 +17,21 @@ func TestGrouping(t *testing.T) {
 	msg2Id := fmt.Sprintf("msg2-%d-%s", time.Now().UnixNano(), userB.Id)
 	msg3Id := fmt.Sprintf("msg3-%d-%s", time.Now().UnixNano(), userB.Id)
 	msg4Id := fmt.Sprintf("msg4-%d-%s", time.Now().UnixNano(), userA.Id)
+	msg5Id := fmt.Sprintf("msg5-%d-%s", time.Now().UnixNano(), userA.Id)
+	msg6Id := fmt.Sprintf("msg6-%d-%s", time.Now().UnixNano(), userA.Id)
 	cmt1Id := fmt.Sprintf("cmt1-%d-%s", time.Now().UnixNano(), userB.Id)
 
 	require.NoError(t, userA.SendMessage(msg1Id, "Card 1 in col01", "col01"))
 	require.NoError(t, userB.SendMessage(msg2Id, "Card 2 in col02", "col02"))
 	require.NoError(t, userB.SendMessage(msg3Id, "Card 3 in col01", "col01"))
 	require.NoError(t, userA.SendMessage(msg4Id, "Card 4 in col01", "col01"))
+	require.NoError(t, userA.SendMessage(msg5Id, "Card 5 in col02", "col02"))
+	require.NoError(t, userA.SendMessage(msg6Id, "Card 6 in col02", "col02"))
 	require.NoError(t, userB.SendComment(cmt1Id, "Comment on Card 2", "col02", msg2Id))
 
 	// Wait for messages to be persisted before grouping
 	var tmp harness.MessageResponse
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		userA.MustWaitForEvent(t, "msg", &tmp)
 	}
 	userA.FlushEvents()
@@ -91,7 +95,7 @@ func TestGrouping(t *testing.T) {
 		userB.FlushEvents()
 	})
 
-	t.Run("Owner can pin and unpin a group via unified pin event", func(t *testing.T) {
+	t.Run("Owner can pin and unpin a group", func(t *testing.T) {
 		// Non-owner cannot pin group
 		require.NoError(t, userB.PinGroup(group1Id, true))
 		require.NoError(t, userA.MustNotReceiveEvent("pin"))
@@ -119,7 +123,7 @@ func TestGrouping(t *testing.T) {
 		userB.FlushEvents()
 	})
 
-	t.Run("Owner can merge groups and cleans up undone group pin", func(t *testing.T) {
+	t.Run("Owner can merge groups and cleans up undone-group pin", func(t *testing.T) {
 		// Create second group and pin it
 		require.NoError(t, userA.CreateGroup(group2Id, []string{msg3Id, msg4Id}, nil, "col01", 1))
 		var grpRes harness.GroupResponse
@@ -191,6 +195,10 @@ func TestGrouping(t *testing.T) {
 	})
 
 	t.Run("Owner can pop message from group", func(t *testing.T) {
+		// Non-owner cannot pop message from group
+		require.NoError(t, userB.PopGroup(group1Id, msg4Id))
+		require.NoError(t, userA.MustNotReceiveEvent("grp"))
+
 		require.NoError(t, userA.PopGroup(group1Id, msg4Id))
 		var grpRes harness.GroupResponse
 		userA.MustWaitForEvent(t, "grp", &grpRes)
@@ -254,6 +262,55 @@ func TestGrouping(t *testing.T) {
 		var regRes harness.RegisterResponse
 		userB.MustWaitForEvent(t, "reg", &regRes)
 		require.Empty(t, regRes.Groups)
+
+		userA.FlushEvents()
+		userB.FlushEvents()
+	})
+
+	t.Run("Popping-out a message in a 2-message group dissolves the group", func(t *testing.T) {
+		group3Id := fmt.Sprintf("grp3-%d", time.Now().UnixNano())
+		require.NoError(t, userA.CreateGroup(group3Id, []string{msg4Id, msg5Id}, nil, "col01", 0))
+		var grpRes harness.GroupResponse
+		userA.MustWaitForEvent(t, "grp", &grpRes)
+		userB.MustWaitForEvent(t, "grp", &grpRes)
+
+		userA.FlushEvents()
+		userB.FlushEvents()
+
+		// Pop msg4
+		require.NoError(t, userA.PopGroup(group3Id, msg4Id))
+		userA.MustWaitForEvent(t, "grp", &grpRes)
+		userB.MustWaitForEvent(t, "grp", &grpRes)
+
+		require.Equal(t, group3Id, grpRes.Id)
+		require.Empty(t, grpRes.MessageIds)
+		require.Equal(t, []string{group3Id}, grpRes.UndoGroupIds)
+
+		userA.FlushEvents()
+		userB.FlushEvents()
+	})
+
+	t.Run("Creating new group by Selecting Group1, Group2, Message6 should dissolve Group1 and Group2", func(t *testing.T) {
+		group4Id := fmt.Sprintf("grp4-%d", time.Now().UnixNano())
+
+		require.NoError(t, userA.CreateGroup(group1Id, []string{msg1Id, msg2Id}, nil, "col01", 0))
+		require.NoError(t, userA.CreateGroup(group2Id, []string{msg4Id, msg5Id}, nil, "col02", 0))
+
+		userA.FlushEvents()
+		userB.FlushEvents()
+
+		// Create
+		require.NoError(t, userA.CreateGroup(group4Id, []string{msg6Id, msg1Id, msg2Id, msg4Id, msg5Id}, []string{group1Id, group2Id}, "col02", 0))
+
+		var grpRes harness.GroupResponse
+		userA.MustWaitForEvent(t, "grp", &grpRes)
+
+		require.Equal(t, group4Id, grpRes.Id)
+		require.ElementsMatch(t, []string{msg6Id, msg1Id, msg2Id, msg4Id, msg5Id}, grpRes.MessageIds)
+		require.ElementsMatch(t, []string{group1Id, group2Id}, grpRes.UndoGroupIds)
+
+		// Cleanup
+		require.NoError(t, userA.Ungroup(group4Id))
 
 		userA.FlushEvents()
 		userB.FlushEvents()
