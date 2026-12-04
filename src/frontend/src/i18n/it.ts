@@ -157,7 +157,7 @@ export default {
       undo: 'Annulla raggruppamento',
       popout: 'Rimuovi dal gruppo',
       groupExceedsSize: 'Gruppo troppo grande! Supera il limite di dimensione del messaggio',
-      select: 'Seleziona le schede da raggruppare/unire',
+      select: 'Seleziona per raggruppare',
       deselect: 'Deseleziona',
     },
   },

@@ -160,7 +160,7 @@ export default {
       undo: 'Cofnij grupowanie',
       popout: 'Usuń z grupy',
       groupExceedsSize: 'Grupa jest za duża! Przekroczono limit rozmiaru wiadomości',
-      select: 'Wybierz karty do grupowania/scalania',
+      select: 'Wybierz, aby grupować',
       deselect: 'Odznacz',
     },
   },

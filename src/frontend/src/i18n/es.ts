@@ -159,7 +159,7 @@ export default {
       undo: 'Deshacer agrupación',
       popout: 'Quitar del grupo',
       groupExceedsSize: '¡El grupo es demasiado grande! Supera el límite de tamaño del mensaje',
-      select: 'Selecciona las tarjetas que deseas agrupar/fusionar',
+      select: 'Seleccionar para agrupar',
       deselect: 'Deseleccionar',
     },
   },

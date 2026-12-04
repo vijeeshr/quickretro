@@ -157,7 +157,7 @@ export default {
       undo: 'Annuler le regroupement',
       popout: 'Retirer du groupe',
       groupExceedsSize: 'Groupe trop volumineux ! La taille maximale du message est dépassée',
-      select: 'Sélectionner les cartes à regrouper/fusionner',
+      select: 'Sélectionner pour regrouper',
       deselect: 'Désélectionner',
     },
   },

@@ -157,7 +157,7 @@ export default {
       undo: 'グループ化を元に戻す',
       popout: 'グループから削除',
       groupExceedsSize: 'グループが大きすぎます！メッセージサイズの上限を超えています',
-      select: 'グループ化/統合するカードを選択',
+      select: 'グループ化するカードを選択',
       deselect: '選択解除',
     },
   },

@@ -157,7 +157,7 @@ export default {
       undo: 'Desfazer agrupamento',
       popout: 'Remover do grupo',
       groupExceedsSize: 'Grupo muito grande! Excede o limite de tamanho da mensagem',
-      select: 'Selecione os cartões para agrupar/fundir',
+      select: 'Selecionar para agrupar',
       deselect: 'Desmarcar',
     },
   },

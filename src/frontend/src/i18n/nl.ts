@@ -157,7 +157,7 @@ export default {
       undo: 'Groepering ongedaan maken',
       popout: 'Uit groep verwijderen',
       groupExceedsSize: 'Groep te groot! De maximale berichtgrootte is overschreden',
-      select: 'Selecteer kaarten om te groeperen/samen te voegen',
+      select: 'Selecteren om te groeperen',
       deselect: 'Selectie opheffen',
     },
   },

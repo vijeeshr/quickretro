@@ -160,7 +160,7 @@ export default {
       undo: 'Batalkan pengelompokan',
       popout: 'Hapus dari grup',
       groupExceedsSize: 'Grup terlalu besar! Melebihi batas ukuran pesan',
-      select: 'Pilih kartu untuk dikelompokkan/digabungkan',
+      select: 'Pilih untuk mengelompokkan',
       deselect: 'Batalkan pilihan',
     },
   },

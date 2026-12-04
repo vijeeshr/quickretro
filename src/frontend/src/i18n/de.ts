@@ -157,7 +157,7 @@ export default {
       undo: 'Gruppierung rückgängig machen',
       popout: 'Aus Gruppe entfernen',
       groupExceedsSize: 'Gruppe zu groß! Die maximale Nachrichtengröße wurde überschritten',
-      select: 'Karten zum Gruppieren/Zusammenführen auswählen',
+      select: 'Zum Gruppieren auswählen',
       deselect: 'Auswahl aufheben',
     },
   },
