@@ -853,6 +853,9 @@ func (c *RedisConnector) DeleteMessage(group string, msgId string, commentIds []
 		5. For each associated comment:
 			5.1. Delete HASH msg:{commentId}
 			5.2. Remove commentId from SET board:cmts:{boardId}
+		6. Attempt to check and remove Group with "RemoveMessageFromGroup" -
+			6.1. Remove messageId from SET board:grp:{boardId}:{groupId} [if message is part of a Group i.e groupId is provided]
+			6.2. Remove Group HASH board:grpmeta:{boardId}:{groupId} [if the deleted message makes the Group's current message count to 1 or less]
 	*/
 	key := msgKey(msgId)
 	likesKey := msgLikesKey(msgId)
