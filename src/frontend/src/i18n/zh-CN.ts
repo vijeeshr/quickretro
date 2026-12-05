@@ -151,6 +151,14 @@ export default {
     download: {
       jsonTooltip: '下载为 JSON',
     },
+    group: {
+      create: '在此对卡片进行分组/合并',
+      undo: '撤销分组',
+      popout: '从分组中移除',
+      groupExceedsSize: '分组过大！超出消息大小限制',
+      select: '选择要分组/合并的卡片',
+      deselect: '取消选择',
+    },
   },
   transferOwnership: {
     tooltip: '转移看板所有权',

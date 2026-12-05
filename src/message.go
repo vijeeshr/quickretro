@@ -33,10 +33,11 @@ func (m *Message) NewMessageResponse() MessageResponse {
 		OfflineLikes: m.OfflineLikes,
 	}
 }
-func (m *Message) NewDeleteResponse() DeleteMessageResponse {
+func (m *Message) NewDeleteResponse(undoGroupIds ...string) DeleteMessageResponse {
 	return DeleteMessageResponse{
-		Type: "del",
-		Id:   m.Id,
+		Type:         "del",
+		Id:           m.Id,
+		UndoGroupIds: undoGroupIds,
 	}
 }
 func (m *Message) NewLikeResponse() LikeMessageResponse {

@@ -3,10 +3,10 @@ import { computed } from 'vue'
 
 interface Props {
   name?: string
-  viewType?: 'Default' | 'Badge'
+  viewType?: 'Default' | 'Badge' | 'Text'
   showTitle?: boolean
   inactive?: boolean
-  truncateBadgeText?: boolean
+  truncateBadgeText?: boolean // Todo: Rename to truncateText. // Only applicable for Badge and Text viewTypes.
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -20,7 +20,7 @@ const props = withDefaults(defineProps<Props>(), {
 const avatarText = computed(() => {
   if (!props.name) return ''
 
-  if (props.viewType === 'Badge') {
+  if (props.viewType === 'Badge' || props.viewType === 'Text') {
     return props.name
   }
 
@@ -50,13 +50,22 @@ const avatarColor = computed(() => {
 <template>
   <div
     class="inline-flex items-center justify-center overflow-hidden"
-    :class="viewType === 'Badge' ? 'rounded-md px-3 py-1' : 'rounded-full'"
+    :class="[
+      viewType === 'Badge' ? 'rounded-md px-3 py-1' : '',
+      viewType === 'Default' ? 'rounded-full' : '',
+    ]"
     :title="showTitle ? name : undefined"
-    :style="{ backgroundColor: avatarColor }"
+    :style="{ backgroundColor: viewType === 'Text' ? 'transparent' : avatarColor }"
   >
     <span
-      class="font-medium text-xs text-white select-none block"
-      :class="[viewType === 'Badge' && truncateBadgeText ? 'truncate max-w-25' : '']"
+      class="font-medium text-xs select-none block"
+      :class="[
+        (viewType === 'Badge' || viewType === 'Text') && truncateBadgeText
+          ? 'truncate max-w-25'
+          : '',
+        viewType === 'Text' ? '' : 'text-white',
+      ]"
+      :style="{ color: viewType === 'Text' ? avatarColor : undefined }"
     >
       {{ avatarText }}
     </span>

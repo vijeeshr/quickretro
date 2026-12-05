@@ -154,6 +154,14 @@ export default {
     download: {
       jsonTooltip: 'Descargar como JSON',
     },
+    group: {
+      create: 'Agrupar/fusionar tarjetas aquí',
+      undo: 'Deshacer agrupación',
+      popout: 'Quitar del grupo',
+      groupExceedsSize: '¡El grupo es demasiado grande! Supera el límite de tamaño del mensaje',
+      select: 'Seleccionar para agrupar',
+      deselect: 'Deseleccionar',
+    },
   },
   transferOwnership: {
     tooltip: 'Transferir la propiedad del tablero',

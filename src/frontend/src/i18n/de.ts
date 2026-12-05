@@ -152,6 +152,14 @@ export default {
     download: {
       jsonTooltip: 'Als JSON herunterladen',
     },
+    group: {
+      create: 'Karten hier gruppieren/zusammenführen',
+      undo: 'Gruppierung rückgängig machen',
+      popout: 'Aus Gruppe entfernen',
+      groupExceedsSize: 'Gruppe zu groß! Die maximale Nachrichtengröße wurde überschritten',
+      select: 'Zum Gruppieren auswählen',
+      deselect: 'Auswahl aufheben',
+    },
   },
   transferOwnership: {
     tooltip: 'Board-Eigentümerschaft übertragen',

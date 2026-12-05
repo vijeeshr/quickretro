@@ -154,6 +154,14 @@ export default {
     download: {
       jsonTooltip: 'Tải xuống dưới dạng JSON',
     },
+    group: {
+      create: 'Nhóm/gộp thẻ tại đây',
+      undo: 'Hoàn tác nhóm',
+      popout: 'Xóa khỏi nhóm',
+      groupExceedsSize: 'Nhóm quá lớn! Vượt quá giới hạn kích thước tin nhắn',
+      select: 'Chọn thẻ để nhóm/gộp',
+      deselect: 'Bỏ chọn',
+    },
   },
   transferOwnership: {
     tooltip: 'Chuyển nhượng quyền sở hữu bảng',

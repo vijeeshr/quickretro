@@ -152,6 +152,14 @@ export default {
     download: {
       jsonTooltip: 'JSONとしてダウンロード',
     },
+    group: {
+      create: 'ここでカードをグループ化/統合',
+      undo: 'グループ化を元に戻す',
+      popout: 'グループから削除',
+      groupExceedsSize: 'グループが大きすぎます！メッセージサイズの上限を超えています',
+      select: 'グループ化するカードを選択',
+      deselect: '選択解除',
+    },
   },
   transferOwnership: {
     tooltip: 'ボードの所有権を譲渡',

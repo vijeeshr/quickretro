@@ -154,6 +154,14 @@ export default {
     download: {
       jsonTooltip: 'Download as JSON',
     },
+    group: {
+      create: 'Group/Merge cards here',
+      undo: 'Undo Group',
+      popout: 'Remove from group',
+      groupExceedsSize: 'Group too big! Exceeds message size limit',
+      select: 'Select card to group/merge',
+      deselect: 'Deselect',
+    },
   },
   transferOwnership: {
     tooltip: 'Transfer board ownership',

@@ -152,6 +152,14 @@ export default {
     download: {
       jsonTooltip: 'Downloaden als JSON',
     },
+    group: {
+      create: 'Kaarten hier groeperen/samenvoegen',
+      undo: 'Groepering ongedaan maken',
+      popout: 'Uit groep verwijderen',
+      groupExceedsSize: 'Groep te groot! De maximale berichtgrootte is overschreden',
+      select: 'Selecteren om te groeperen',
+      deselect: 'Selectie opheffen',
+    },
   },
   transferOwnership: {
     tooltip: 'Eigendom van bord overdragen',

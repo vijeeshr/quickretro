@@ -36,6 +36,8 @@ interface Props {
   categories: BoardColumn[]
   showOfflineLikesPanel: boolean
   isPinned: boolean
+  isSelected?: boolean
+  selectedCardCount?: number
 }
 const props = defineProps<Props>()
 const emit = defineEmits([
@@ -54,6 +56,8 @@ const emit = defineEmits([
   'typing',
   'offlineLikesChanged',
   'pinToggled',
+  'selectToggled',
+  'groupHere',
 ])
 
 const { t } = useI18n()
@@ -103,6 +107,60 @@ const pinWrapperClass = computed(() => {
   }
   return 'opacity-0'
 })
+
+const isSelectedRef = ref(props.isSelected ?? false)
+
+watch(
+  () => props.isSelected,
+  val => {
+    isSelectedRef.value = val ?? false
+  }
+)
+
+const showGroupHere = computed(() => {
+  if (!props.canManage || props.locked) {
+    return false
+  }
+  const count = props.selectedCardCount ?? 0
+  if (count === 0) {
+    return false
+  }
+  // Don't show "Group here" on a card that is the only one selected
+  if (isSelectedRef.value && count === 1) {
+    return false
+  }
+  return true
+})
+
+const selectWrapperClass = computed(() => {
+  if (!props.canManage) {
+    return 'opacity-0 pointer-events-none'
+  }
+  if (isSelectedRef.value) {
+    return 'opacity-100'
+  }
+  if (props.locked) {
+    return 'opacity-0'
+  }
+  return 'opacity-100 md:opacity-0 md:group-hover:opacity-100'
+})
+
+const toggleSelect = () => {
+  if (!props.canManage || props.locked) {
+    logMessage('Locked! Cannot select.')
+    return
+  }
+  isSelectedRef.value = !isSelectedRef.value
+  emit('selectToggled', props.card.id, isSelectedRef.value)
+}
+
+const groupHere = () => {
+  if (props.locked) {
+    logMessage('Locked! Cannot group.')
+    return
+  }
+  emit('groupHere', props.card.id)
+}
 
 const edit = async (event: Event) => {
   if (props.locked) {
@@ -299,6 +357,80 @@ const onKeyDown = (event: KeyboardEvent) => {
         : 'border-transparent'
     "
   >
+    <!-- Select / Group Icon Section (Straddling the top-left border) -->
+    <div
+      class="absolute -top-2 -left-2 z-10 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-full shadow-md flex flex-col items-center p-0.5"
+      :class="[
+        selectWrapperClass,
+        isSelectedRef && !showGroupHere
+          ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-600'
+          : '',
+      ]"
+    >
+      <!-- Select card button -->
+      <button
+        class="group/tooltip relative focus:outline-hidden rounded-full p-0.5 flex items-center justify-center transition-colors"
+        :class="[
+          props.locked ? 'cursor-default' : 'cursor-pointer',
+          isSelectedRef
+            ? 'text-emerald-500 dark:text-emerald-400'
+            : 'text-gray-300 dark:text-gray-500 hover:text-gray-500 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600',
+        ]"
+        :aria-label="isSelectedRef ? t('dashboard.group.deselect') : t('dashboard.group.select')"
+        :aria-describedby="`card-select-tooltip-${props.card.id}`"
+        @click.stop="toggleSelect"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          class="w-3.5 h-3.5"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm13.36-1.814a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.74-5.25Z"
+            clip-rule="evenodd"
+          />
+        </svg>
+        <span
+          :id="`card-select-tooltip-${props.card.id}`"
+          role="tooltip"
+          class="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 z-20 whitespace-nowrap rounded-md bg-gray-900 dark:bg-gray-800 px-2 py-1 text-xs font-medium text-white shadow-md opacity-0 transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus-visible/tooltip:opacity-100"
+        >
+          {{ isSelectedRef ? t('dashboard.group.deselect') : t('dashboard.group.select') }}
+        </span>
+      </button>
+
+      <!-- Group here button (always visible on mobile when eligible, hover-only on desktop) -->
+      <button
+        v-if="showGroupHere"
+        class="group/tooltip relative focus:outline-hidden rounded-full p-0.5 items-center justify-center transition-colors mt-0.5 flex md:hidden md:group-hover:flex text-gray-300 dark:text-gray-500 hover:text-sky-500 dark:hover:text-sky-400 hover:bg-sky-100/60 dark:hover:bg-sky-950/60"
+        :class="[props.locked ? 'cursor-default' : 'cursor-pointer']"
+        :aria-label="t('dashboard.group.create')"
+        :aria-describedby="`card-group-here-tooltip-${props.card.id}`"
+        @click.stop="groupHere"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          class="w-3.5 h-3.5"
+        >
+          <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+          <path
+            d="M20.894 17.553a1 1 0 0 1 -.447 1.341l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 .894 -1.788l7.553 3.774l7.554 -3.775a1 1 0 0 1 1.341 .447m0 -4a1 1 0 0 1 -.447 1.341l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 .894 -1.788l7.552 3.775l7.554 -3.775a1 1 0 0 1 1.341 .447m0 -4a1 1 0 0 1 -.447 1.341l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 .894 -1.788l7.552 3.775l7.554 -3.775a1 1 0 0 1 1.341 .447m-8.887 -8.552q .056 0 .111 .007l.111 .02l.086 .024l.012 .006l.012 .002l.029 .014l.05 .019l.016 .009l.012 .005l8 4a1 1 0 0 1 0 1.788l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 0 -1.788l8 -4l.011 -.005l.018 -.01l.078 -.032l.011 -.002l.013 -.006l.086 -.024l.11 -.02l.056 -.005z"
+          />
+        </svg>
+        <span
+          :id="`card-group-here-tooltip-${props.card.id}`"
+          role="tooltip"
+          class="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 z-20 whitespace-nowrap rounded-md bg-gray-900 dark:bg-gray-800 px-2 py-1 text-xs font-medium text-white shadow-md opacity-0 transition-opacity duration-150 group-hover/tooltip:opacity-100 group-focus-visible/tooltip:opacity-100"
+        >
+          {{ t('dashboard.group.create') }}
+        </span>
+      </button>
+    </div>
+
     <!-- Pin Icon Section (Straddling the top-right border) -->
     <div class="absolute -top-2 -right-2 z-10" :class="pinWrapperClass">
       <button

@@ -164,6 +164,15 @@ func (u *TestUser) DeleteMessageWithComments(msgId string, commentIds ...string)
 	return u.deleteMessage(msgId, commentIds)
 }
 
+func (u *TestUser) DeleteGroupedMessage(msgId, groupId string, commentIds ...string) error {
+	delEv := DeleteMessageEvent{
+		MessageId:  msgId,
+		CommentIds: commentIds,
+		GroupId:    groupId,
+	}
+	return u.SendEvent("del", delEv)
+}
+
 func (u *TestUser) DeleteComment(cmtId string) error {
 	return u.deleteMessage(cmtId, nil)
 }
@@ -229,11 +238,67 @@ func (u *TestUser) LikeMessage(msgId string, like bool) error {
 }
 
 func (u *TestUser) PinMessage(msgId string, pin bool) error {
-	pinEv := PinMessageEvent{
-		MessageId: msgId,
-		Pin:       pin,
+	return u.PinItem(msgId, pin)
+}
+
+func (u *TestUser) PinGroup(groupId string, pin bool) error {
+	return u.PinItem(groupId, pin)
+}
+
+func (u *TestUser) PinItem(itemId string, pin bool) error {
+	pinEv := PinEvent{
+		ItemId: itemId,
+		Pin:    pin,
 	}
 	return u.SendEvent("pin", pinEv)
+}
+
+func (u *TestUser) CreateGroup(groupId string, messageIds, groupIds []string, category string, position int) error {
+	groupEv := GroupEvent{
+		Cmd:        GroupCmdCreate,
+		Id:         groupId,
+		MessageIds: messageIds,
+		GroupIds:   groupIds,
+		Category:   category,
+		Position:   position,
+	}
+	return u.SendEvent("grp", groupEv)
+}
+
+func (u *TestUser) MergeGroup(targetGroupId string, messageIds, groupIds []string) error {
+	groupEv := GroupEvent{
+		Cmd:        GroupCmdMerge,
+		Id:         targetGroupId,
+		MessageIds: messageIds,
+		GroupIds:   groupIds,
+	}
+	return u.SendEvent("grp", groupEv)
+}
+
+func (u *TestUser) Ungroup(groupId string) error {
+	groupEv := GroupEvent{
+		Cmd: GroupCmdUngroup,
+		Id:  groupId,
+	}
+	return u.SendEvent("grp", groupEv)
+}
+
+func (u *TestUser) PopGroup(groupId, messageId string) error {
+	groupEv := GroupEvent{
+		Cmd:       GroupCmdPop,
+		Id:        groupId,
+		MessageId: messageId,
+	}
+	return u.SendEvent("grp", groupEv)
+}
+
+func (u *TestUser) ChangeGroupCategory(groupId, category string) error {
+	groupEv := GroupEvent{
+		Cmd:      GroupCmdCatChange,
+		Id:       groupId,
+		Category: category,
+	}
+	return u.SendEvent("grp", groupEv)
 }
 
 func (u *TestUser) RecordOfflineLikes(msgId string, like bool, offlineLikes int64) error {
