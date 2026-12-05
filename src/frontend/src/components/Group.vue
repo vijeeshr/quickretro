@@ -33,6 +33,7 @@ const props = withDefaults(defineProps<Props>(), {
   showOfflineLikesPanel: false,
   isPinned: false,
   isSelected: false,
+  selectedCardCount: 0,
 })
 
 const emit = defineEmits([
