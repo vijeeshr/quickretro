@@ -656,7 +656,7 @@ const onKeyDown = (event: KeyboardEvent) => {
       </div>
     </div>
 
-    <!-- Offline likes panel -->
+    <!-- Offline likes panel (with Comments panel toggler) -->
     <div
       v-if="props.canManage && props.showOfflineLikesPanel"
       class="flex items-center relative text-gray-500"
@@ -805,6 +805,27 @@ const onKeyDown = (event: KeyboardEvent) => {
           </PopoverPanel>
         </transition>
       </Popover>
+
+      <!-- Toggle comments section -->
+      <button
+        type="button"
+        class="focus:outline-hidden group/comments ml-2 w-6 h-3 flex items-center justify-center cursor-pointer"
+        @click="toggleComments"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 2 16 12"
+          fill="currentColor"
+          class="w-6 h-3 transform transition-transform duration-100 group-hover/comments:text-gray-400"
+          :class="{ 'rotate-180': showComments, 'text-sky-500': (comments?.length ?? 0) > 0 }"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M7.47 12.78a.75.75 0 0 0 1.06 0l3.25-3.25a.75.75 0 0 0-1.06-1.06L8 11.19 5.28 8.47a.75.75 0 0 0-1.06 1.06l3.25 3.25ZM4.22 4.53l3.25 3.25a.75.75 0 0 0 1.06 0l3.25-3.25a.75.75 0 0 0-1.06-1.06L8 6.19 5.28 3.47a.75.75 0 0 0-1.06 1.06Z"
+            clip-rule="evenodd"
+          />
+        </svg>
+      </button>
     </div>
 
     <!-- Comments panel -->
