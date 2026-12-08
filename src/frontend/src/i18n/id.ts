@@ -159,6 +159,9 @@ export default {
       create: 'Kelompokkan/gabungkan kartu di sini',
       undo: 'Batalkan pengelompokan',
       popout: 'Hapus dari grup',
+      deleteTitle: 'Konfirmasi penghapusan grup',
+      deleteText:
+        'Grup beserta semua kartu dan komentar di dalamnya akan dihapus. Data tidak dapat dipulihkan setelah dihapus. Apakah Anda yakin ingin melanjutkan?',
       groupExceedsSize: 'Grup terlalu besar! Melebihi batas ukuran pesan',
       select: 'Pilih untuk mengelompokkan',
       deselect: 'Batalkan pilihan',

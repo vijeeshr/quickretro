@@ -156,6 +156,9 @@ export default {
       create: 'Raggruppa/unisci le schede qui',
       undo: 'Annulla raggruppamento',
       popout: 'Rimuovi dal gruppo',
+      deleteTitle: 'Conferma eliminazione gruppo',
+      deleteText:
+        'Questo eliminerà il gruppo e tutte le schede e i commenti al suo interno. I dati non potranno essere recuperati dopo l’eliminazione. Vuoi davvero continuare?',
       groupExceedsSize: 'Gruppo troppo grande! Supera il limite di dimensione del messaggio',
       select: 'Seleziona per raggruppare',
       deselect: 'Deseleziona',

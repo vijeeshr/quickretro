@@ -156,6 +156,9 @@ export default {
       create: '여기에서 카드를 그룹화/병합',
       undo: '그룹화 취소',
       popout: '그룹에서 제거',
+      deleteTitle: '그룹 삭제 확인',
+      deleteText:
+        '그룹과 그룹에 포함된 모든 카드 및 댓글이 삭제됩니다. 삭제된 데이터는 복구할 수 없습니다. 계속하시겠습니까?',
       groupExceedsSize: '그룹이 너무 큽니다! 메시지 크기 제한을 초과했습니다',
       select: '그룹화/병합할 카드 선택',
       deselect: '선택 해제',

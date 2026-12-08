@@ -40,7 +40,7 @@ export interface DeleteMessageEvent {
   groupId?: string
 }
 
-export type GroupCommand = 'create' | 'merge' | 'ungroup' | 'pop' | 'catchange'
+export type GroupCommand = 'create' | 'merge' | 'ungroup' | 'pop' | 'catchange' | 'del'
 
 export interface GroupEvent {
   cmd: GroupCommand
@@ -152,6 +152,7 @@ export interface DeleteMessageResponse {
 
 export interface GroupResponse {
   typ: 'grp'
+  cmd?: GroupCommand
   id: string
   msgIds: string[]
   undoGroupIds: string[]

@@ -158,6 +158,9 @@ export default {
       create: 'Nhóm/gộp thẻ tại đây',
       undo: 'Hoàn tác nhóm',
       popout: 'Xóa khỏi nhóm',
+      deleteTitle: 'Xác nhận xóa nhóm',
+      deleteText:
+        'Thao tác này sẽ xóa nhóm cùng tất cả thẻ và bình luận bên trong. Dữ liệu sẽ không thể khôi phục sau khi xóa. Bạn có chắc chắn muốn tiếp tục không?',
       groupExceedsSize: 'Nhóm quá lớn! Vượt quá giới hạn kích thước tin nhắn',
       select: 'Chọn thẻ để nhóm/gộp',
       deselect: 'Bỏ chọn',

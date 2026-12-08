@@ -166,6 +166,15 @@ func TestGetHandler_GroupEvent_Subcommands(t *testing.T) {
 			wantId:  "group-1",
 			wantCat: "col02",
 		},
+		{
+			name: "delete subcommand",
+			event: GroupEvent{
+				Cmd: GroupCmdDelete,
+				Id:  "group-1",
+			},
+			wantCmd: GroupCmdDelete,
+			wantId:  "group-1",
+		},
 	}
 
 	for _, tc := range tests {

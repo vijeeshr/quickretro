@@ -235,6 +235,24 @@ const setIsDeleteAllDialogOpen = (value: boolean) => {
   isDeleteAllDialogOpen.value = value
 }
 
+const isDeleteGroupDialogOpen = ref(false)
+const pendingDeleteGroupId = ref<string | null>(null)
+const setIsDeleteGroupDialogOpen = (value: boolean) => {
+  isDeleteGroupDialogOpen.value = value
+  if (!value) {
+    pendingDeleteGroupId.value = null
+  }
+}
+
+const isDeleteCardDialogOpen = ref(false)
+const pendingDeleteCard = ref<{ cardId: string; groupId?: string } | null>(null)
+const setIsDeleteCardDialogOpen = (value: boolean) => {
+  isDeleteCardDialogOpen.value = value
+  if (!value) {
+    pendingDeleteCard.value = null
+  }
+}
+
 const isLanguageDialogOpen = ref(false)
 const setIsLanguageDialogOpen = (value: boolean) => {
   isLanguageDialogOpen.value = value
@@ -672,8 +690,20 @@ const onCommentUpdated = (comment: DraftMessage) => {
 }
 
 const onDeleted = (cardId: string, groupId?: string) => {
+  if (isLocked.value) return
+  pendingDeleteCard.value = { cardId, groupId }
+  isDeleteCardDialogOpen.value = true
+}
+
+const confirmDeleteCard = () => {
+  if (isLocked.value || !pendingDeleteCard.value) {
+    setIsDeleteCardDialogOpen(false)
+    return
+  }
+  const { cardId, groupId } = pendingDeleteCard.value
   const commentIds = getCommentIds(cardId)
   dispatchEvent<DeleteMessageEvent>('del', { msgId: cardId, commentIds, groupId })
+  setIsDeleteCardDialogOpen(false)
 }
 
 const onCommentDeleted = (commendId: string) => {
@@ -759,6 +789,24 @@ const onUngroup = (groupId: string) => {
     cmd: 'ungroup',
     id: groupId,
   })
+}
+
+const openDeleteGroupDialog = (groupId: string) => {
+  if (!isOwner.value || isLocked.value) return
+  pendingDeleteGroupId.value = groupId
+  isDeleteGroupDialogOpen.value = true
+}
+
+const confirmDeleteGroup = () => {
+  if (!isOwner.value || isLocked.value || !pendingDeleteGroupId.value) {
+    setIsDeleteGroupDialogOpen(false)
+    return
+  }
+  dispatchEvent<GroupEvent>('grp', {
+    cmd: 'del',
+    id: pendingDeleteGroupId.value,
+  })
+  setIsDeleteGroupDialogOpen(false)
 }
 
 const onPopoutGroup = ({ groupId, card }: { groupId: string; card: MessageResponse }) => {
@@ -1426,6 +1474,37 @@ const onDeleteMessageResponse = (response: DeleteMessageResponse) => {
 }
 
 const onGroupResponse = (response: GroupResponse) => {
+  // Todo: Refactor. response.cmd is only used for 'del' command for now.
+  if (response.cmd === 'del') {
+    const targetGroup = groups.value.find(group => group.id === response.id)
+    const deletedMessageIds = new Set<string>([
+      ...(response.msgIds || []),
+      ...(targetGroup?.msgIds || []),
+    ])
+    deletedMessageIds.forEach(messageId => {
+      commentsMap.value.delete(messageId)
+      pinnedMessageIds.value.delete(messageId)
+      selectedCardIds.value.delete(messageId)
+    })
+    if (deletedMessageIds.size > 0) {
+      cards.value = cards.value.filter(card => !deletedMessageIds.has(card.id))
+    }
+
+    const removedGroupIds = new Set<string>([response.id, ...(response.undoGroupIds || [])])
+    removedGroupIds.forEach(groupId => pinnedGroupIds.value.delete(groupId))
+    groups.value = groups.value.filter(group => !removedGroupIds.has(group.id))
+
+    if (isSpotlightOn.value) {
+      const users = usersWithCards.value
+      if (users.length === 0) {
+        closeSpotlight()
+      } else if (!users.some(u => u.byxid === spotlightFor.value?.byxid)) {
+        nextSpotlight()
+      }
+    }
+    return
+  }
+
   if (response.undoGroupIds?.length > 0) {
     const undoIds = new Set(response.undoGroupIds)
     // The backend removes pins belonging to groups that are removed or merged.
@@ -2014,6 +2093,82 @@ onUnmounted(() => {
           >
             {{ t('dashboard.autoDeleteSchedule', { date: boardExpiryLocalTime }) }}
           </p>
+        </DialogPanel>
+      </div>
+    </Dialog>
+
+    <!-- Dialog for Delete Card Confirmation -->
+    <Dialog :open="isDeleteCardDialogOpen" class="relative z-60" @close="setIsDeleteCardDialogOpen">
+      <!-- The backdrop, rendered as a fixed sibling to the panel container -->
+      <div class="fixed inset-0 bg-black/30" aria-hidden="true" />
+      <div class="fixed inset-0 flex w-screen items-center justify-center p-4">
+        <DialogPanel
+          class="max-w-sm rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl"
+        >
+          <DialogTitle
+            as="h3"
+            class="text-lg font-medium leading-6 text-gray-900 dark:text-gray-200 select-none"
+            >{{ t('dashboard.delete.title') }}
+          </DialogTitle>
+          <p class="text-gray-900 dark:text-gray-200 select-none mt-1">
+            {{ t('dashboard.delete.text') }}
+          </p>
+          <div class="flex justify-center mt-4 space-x-2">
+            <button
+              type="button"
+              class="px-4 py-2 text-sm w-full shadow-md font-medium rounded-md border bg-sky-100 hover:bg-sky-400 border-sky-300 text-sky-600 hover:text-white dark:bg-sky-800 dark:hover:bg-sky-600 dark:border-sky-700 dark:text-sky-100 hover:border-transparent select-none focus:outline-hidden focus:ring-0"
+              @click="setIsDeleteCardDialogOpen(false)"
+            >
+              {{ t('dashboard.delete.cancelDelete') }}
+            </button>
+            <button
+              type="button"
+              class="px-4 py-2 text-sm w-full shadow-md font-medium rounded-md border bg-red-100 hover:bg-red-400 border-red-300 text-red-600 hover:text-white hover:border-transparent dark:bg-red-800 dark:hover:bg-red-600 dark:border-red-700 dark:text-red-100 select-none focus:outline-hidden focus:ring-0"
+              @click="confirmDeleteCard()"
+            >
+              {{ t('dashboard.delete.continueDelete') }}
+            </button>
+          </div>
+        </DialogPanel>
+      </div>
+    </Dialog>
+
+    <!-- Dialog for Delete Group Confirmation -->
+    <Dialog
+      :open="isDeleteGroupDialogOpen"
+      class="relative z-60"
+      @close="setIsDeleteGroupDialogOpen"
+    >
+      <!-- The backdrop, rendered as a fixed sibling to the panel container -->
+      <div class="fixed inset-0 bg-black/30" aria-hidden="true" />
+      <div class="fixed inset-0 flex w-screen items-center justify-center p-4">
+        <DialogPanel
+          class="max-w-sm rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl"
+        >
+          <DialogTitle
+            as="h3"
+            class="text-lg font-medium leading-6 text-gray-900 dark:text-gray-200 select-none"
+            >{{ t('dashboard.group.deleteTitle') }}
+          </DialogTitle>
+          <p class="text-gray-900 dark:text-gray-200 select-none mt-1">
+            {{ t('dashboard.group.deleteText') }}
+          </p>
+          <div class="flex justify-center mt-4 space-x-2">
+            <button
+              type="button"
+              class="px-4 py-2 text-sm w-full shadow-md font-medium rounded-md border bg-sky-100 hover:bg-sky-400 border-sky-300 text-sky-600 hover:text-white dark:bg-sky-800 dark:hover:bg-sky-600 dark:border-sky-700 dark:text-sky-100 hover:border-transparent select-none focus:outline-hidden focus:ring-0"
+              @click="setIsDeleteGroupDialogOpen(false)"
+            >
+              {{ t('dashboard.delete.cancelDelete') }}
+            </button>
+            <button
+              type="button"
+              class="px-4 py-2 text-sm w-full shadow-md font-medium rounded-md border bg-red-100 hover:bg-red-400 border-red-300 text-red-600 hover:text-white hover:border-transparent dark:bg-red-800 dark:hover:bg-red-600 dark:border-red-700 dark:text-red-100 select-none focus:outline-hidden focus:ring-0"
+              @click="confirmDeleteGroup()"
+            >
+              {{ t('dashboard.delete.continueDelete') }}
+            </button>
+          </div>
         </DialogPanel>
       </div>
     </Dialog>
@@ -3291,6 +3446,7 @@ onUnmounted(() => {
               }"
               @updated="onUpdated"
               @deleted="onDeleted"
+              @delete-group="openDeleteGroupDialog"
               @pin-toggled="onPinToggled"
               @select-toggled="onSelectToggled"
               @group-here="onGroupHere"

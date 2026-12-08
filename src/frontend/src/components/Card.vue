@@ -656,7 +656,7 @@ const onKeyDown = (event: KeyboardEvent) => {
       </div>
     </div>
 
-    <!-- Offline likes panel (with Comments panel toggler) -->
+    <!-- Offline likes control panel (with Comments panel toggler) -->
     <div
       v-if="props.canManage && props.showOfflineLikesPanel"
       class="flex items-center relative text-gray-500"

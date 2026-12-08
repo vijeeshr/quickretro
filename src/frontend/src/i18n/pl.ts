@@ -159,6 +159,9 @@ export default {
       create: 'Grupuj/scalaj karty tutaj',
       undo: 'Cofnij grupowanie',
       popout: 'Usuń z grupy',
+      deleteTitle: 'Potwierdź usunięcie grupy',
+      deleteText:
+        'Spowoduje to usunięcie grupy oraz wszystkich zawartych w niej kart i komentarzy. Usuniętych danych nie można odzyskać. Czy na pewno chcesz kontynuować?',
       groupExceedsSize: 'Grupa jest za duża! Przekroczono limit rozmiaru wiadomości',
       select: 'Wybierz, aby grupować',
       deselect: 'Odznacz',

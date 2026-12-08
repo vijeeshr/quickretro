@@ -316,6 +316,61 @@ func TestGrouping(t *testing.T) {
 		userB.FlushEvents()
 	})
 
+	t.Run("Delete group deletes group, members, comments, and pins", func(t *testing.T) {
+		deleteGroupId := fmt.Sprintf("grp-del-%d", time.Now().UnixNano())
+
+		require.NoError(t, userA.CreateGroup(deleteGroupId, []string{msg1Id, msg2Id}, nil, "col01", 0))
+		var grpRes harness.GroupResponse
+		userA.MustWaitForEvent(t, "grp", &grpRes)
+		userB.MustWaitForEvent(t, "grp", &grpRes)
+
+		// Add a comment on one of the grouped messages and pin the group
+		cmtId := fmt.Sprintf("cmt-del-%d", time.Now().UnixNano())
+		require.NoError(t, userB.SendComment(cmtId, "Comment inside group", "col01", msg1Id))
+		var cmtRes harness.MessageResponse
+		userA.MustWaitForEvent(t, "msg", &cmtRes)
+		userB.MustWaitForEvent(t, "msg", &cmtRes)
+
+		require.NoError(t, userA.PinMessage(msg1Id, true))
+		var pinRes harness.PinResponse
+		userA.MustWaitForEvent(t, "pin", &pinRes)
+		userB.MustWaitForEvent(t, "pin", &pinRes)
+		require.NoError(t, userA.PinGroup(deleteGroupId, true))
+		userA.MustWaitForEvent(t, "pin", &pinRes)
+		userB.MustWaitForEvent(t, "pin", &pinRes)
+
+		// Non-owner cannot delete group
+		require.NoError(t, userB.DeleteGroup(deleteGroupId))
+		require.NoError(t, userA.MustNotReceiveEvent("grp"))
+
+		// Owner deletes group
+		require.NoError(t, userA.DeleteGroup(deleteGroupId))
+		userA.MustWaitForEvent(t, "grp", &grpRes)
+		userB.MustWaitForEvent(t, "grp", &grpRes)
+
+		require.Equal(t, harness.GroupCmdDelete, grpRes.Cmd)
+		require.Equal(t, deleteGroupId, grpRes.Id)
+		require.ElementsMatch(t, []string{msg1Id, msg2Id}, grpRes.MessageIds)
+		require.Equal(t, []string{deleteGroupId}, grpRes.UndoGroupIds)
+
+		// Verify group, member messages, comment, and group pin are all removed
+		require.NoError(t, userB.Register())
+		var regRes harness.RegisterResponse
+		userB.MustWaitForEvent(t, "reg", &regRes)
+		require.NotContains(t, regRes.GroupPins, deleteGroupId)
+		require.NotContains(t, regRes.Pins, msg1Id)
+		for _, g := range regRes.Groups {
+			require.NotEqual(t, deleteGroupId, g.Id)
+		}
+		for _, m := range regRes.Messages {
+			require.NotEqual(t, msg1Id, m.Id)
+			require.NotEqual(t, msg2Id, m.Id)
+		}
+		for _, c := range regRes.Comments {
+			require.NotEqual(t, cmtId, c.Id)
+		}
+	})
+
 	t.Run("Locking board blocks group actions", func(t *testing.T) {
 		require.NoError(t, userA.LockBoard(true))
 		userA.FlushEvents()

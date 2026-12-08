@@ -158,6 +158,9 @@ export default {
       create: 'Agrupar/fusionar tarjetas aquí',
       undo: 'Deshacer agrupación',
       popout: 'Quitar del grupo',
+      deleteTitle: 'Confirmar eliminación del grupo',
+      deleteText:
+        'Se eliminarán el grupo y todas las tarjetas y comentarios que contiene. Los datos no se podrán recuperar una vez eliminados. ¿Seguro que deseas continuar?',
       groupExceedsSize: '¡El grupo es demasiado grande! Supera el límite de tamaño del mensaje',
       select: 'Seleccionar para agrupar',
       deselect: 'Deseleccionar',

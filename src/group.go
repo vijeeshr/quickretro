@@ -40,6 +40,7 @@ const (
 	GroupCmdUngroup   GroupCommand = "ungroup"
 	GroupCmdPop       GroupCommand = "pop"
 	GroupCmdCatChange GroupCommand = "catchange"
+	GroupCmdDelete    GroupCommand = "del"
 )
 
 type GroupEvent struct {
@@ -83,6 +84,8 @@ func (p *GroupEvent) Handle(e *Event, h *Hub) {
 		p.handlePop(e, h)
 	case GroupCmdCatChange:
 		p.handleCatChange(e, h)
+	case GroupCmdDelete:
+		p.handleDelete(e, h)
 	case "":
 		// Backward compatibility: infer from messageIds
 		if len(p.MessageIds) == 0 {
@@ -340,6 +343,29 @@ func (p *GroupEvent) handleCatChange(e *Event, h *Hub) {
 	p.publish(e, h)
 }
 
+func (p *GroupEvent) handleDelete(e *Event, h *Hub) {
+	meta, exists := h.redis.GetGroupMetadata(e.Group, p.Id)
+	if !exists {
+		slog.Warn("Cannot delete missing group", "board", e.Group, "groupId", p.Id)
+		return
+	}
+
+	messageIds, ok := h.redis.GetGroupMessageIds(e.Group, p.Id)
+	if !ok {
+		return
+	}
+
+	if !h.redis.DeleteGroupWithMessages(e.Group, p.Id, messageIds) {
+		return
+	}
+
+	p.Category = meta.Category
+	p.Position = meta.Position
+	p.MessageIds = messageIds // This is more like UndoMessageIds in this case
+	p.UndoGroupIds = []string{p.Id}
+	p.publish(e, h)
+}
+
 func (p *GroupEvent) publish(e *Event, h *Hub) {
 	payload, err := json.Marshal(p)
 	if err != nil {
@@ -361,6 +387,7 @@ func (p *GroupEvent) Broadcast(e *Event, _ *Message, h *Hub) {
 	}
 	response := GroupResponse{
 		Type:         "grp",
+		Cmd:          p.Cmd,
 		Id:           p.Id,
 		MessageIds:   messageIds,
 		UndoGroupIds: undoGroupIds,
@@ -480,6 +507,43 @@ func (c *RedisConnector) DeleteGroup(boardId, groupId string) bool {
 	})
 	if err != nil {
 		slog.Error("Failed to delete group", "board", boardId, "groupId", groupId, "err", err)
+		return false
+	}
+	return true
+}
+
+func (c *RedisConnector) DeleteGroupWithMessages(boardId, groupId string, messageIds []string) bool {
+	var commentIds []string
+	if len(messageIds) > 0 {
+		var ok bool
+		commentIds, ok = c.getCommentIdsForMessages(boardId, messageIds)
+		if !ok {
+			return false
+		}
+	}
+
+	pinsKey := boardPinnedMsgsKey(boardId)
+	messagesKey := boardMsgsKey(boardId)
+	commentsKey := boardCmtsKey(boardId)
+
+	_, err := c.client.Pipelined(c.ctx, func(pipe redis.Pipeliner) error {
+		pipe.Del(c.ctx, boardGroupKey(boardId, groupId), boardGroupMetaKey(boardId, groupId))
+		pipe.SRem(c.ctx, boardGroupsKey(boardId), groupId)
+		pipe.SRem(c.ctx, boardPinnedGroupsKey(boardId), groupId)
+
+		for _, msgId := range messageIds {
+			pipe.Del(c.ctx, msgKey(msgId), msgLikesKey(msgId))
+			pipe.SRem(c.ctx, pinsKey, msgId)
+			pipe.SRem(c.ctx, messagesKey, msgId)
+		}
+		for _, cid := range commentIds {
+			pipe.Del(c.ctx, msgKey(cid))
+			pipe.SRem(c.ctx, commentsKey, cid)
+		}
+		return nil
+	})
+	if err != nil {
+		slog.Error("Failed to delete group and its messages", "board", boardId, "groupId", groupId, "err", err)
 		return false
 	}
 	return true

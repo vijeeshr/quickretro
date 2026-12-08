@@ -301,6 +301,14 @@ func (u *TestUser) ChangeGroupCategory(groupId, category string) error {
 	return u.SendEvent("grp", groupEv)
 }
 
+func (u *TestUser) DeleteGroup(groupId string) error {
+	groupEv := GroupEvent{
+		Cmd: GroupCmdDelete,
+		Id:  groupId,
+	}
+	return u.SendEvent("grp", groupEv)
+}
+
 func (u *TestUser) RecordOfflineLikes(msgId string, like bool, offlineLikes int64) error {
 	likeEv := LikeMessageEvent{
 		MessageId:    msgId,

@@ -156,6 +156,9 @@ export default {
       create: 'Agrupar/fundir cartões aqui',
       undo: 'Desfazer agrupamento',
       popout: 'Remover do grupo',
+      deleteTitle: 'Confirmar exclusão do grupo',
+      deleteText:
+        'Isso excluirá o grupo e todos os cartões e comentários contidos nele. Os dados não poderão ser recuperados após a exclusão. Tem certeza de que deseja continuar?',
       groupExceedsSize: 'Grupo muito grande! Excede o limite de tamanho da mensagem',
       select: 'Selecionar para agrupar',
       deselect: 'Desmarcar',

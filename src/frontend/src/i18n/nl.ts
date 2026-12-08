@@ -156,6 +156,9 @@ export default {
       create: 'Kaarten hier groeperen/samenvoegen',
       undo: 'Groepering ongedaan maken',
       popout: 'Uit groep verwijderen',
+      deleteTitle: 'Groepsverwijdering bevestigen',
+      deleteText:
+        'Dit verwijdert de groep en alle kaarten en opmerkingen erin. De gegevens kunnen na verwijdering niet worden hersteld. Weet je zeker dat je wilt doorgaan?',
       groupExceedsSize: 'Groep te groot! De maximale berichtgrootte is overschreden',
       select: 'Selecteren om te groeperen',
       deselect: 'Selectie opheffen',

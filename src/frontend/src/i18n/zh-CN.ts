@@ -155,6 +155,8 @@ export default {
       create: '在此对卡片进行分组/合并',
       undo: '撤销分组',
       popout: '从分组中移除',
+      deleteTitle: '确认删除分组',
+      deleteText: '这将删除整个分组及其中的所有卡片和评论。删除后无法恢复数据。确定要继续吗？',
       groupExceedsSize: '分组过大！超出消息大小限制',
       select: '选择要分组/合并的卡片',
       deselect: '取消选择',

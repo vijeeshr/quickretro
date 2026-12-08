@@ -156,6 +156,9 @@ export default {
       create: 'Karten hier gruppieren/zusammenführen',
       undo: 'Gruppierung rückgängig machen',
       popout: 'Aus Gruppe entfernen',
+      deleteTitle: 'Gruppenlöschung bestätigen',
+      deleteText:
+        'Dadurch werden die Gruppe sowie alle darin enthaltenen Karten und Kommentare gelöscht. Die Daten können danach nicht wiederhergestellt werden. Möchtest du fortfahren?',
       groupExceedsSize: 'Gruppe zu groß! Die maximale Nachrichtengröße wurde überschritten',
       select: 'Zum Gruppieren auswählen',
       deselect: 'Auswahl aufheben',

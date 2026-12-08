@@ -177,6 +177,7 @@ const (
 	GroupCmdUngroup   GroupCommand = "ungroup"
 	GroupCmdPop       GroupCommand = "pop"
 	GroupCmdCatChange GroupCommand = "catchange"
+	GroupCmdDelete    GroupCommand = "del"
 )
 
 type GroupEvent struct {
@@ -191,10 +192,11 @@ type GroupEvent struct {
 }
 
 type GroupResponse struct {
-	Type         string   `json:"typ"`
-	Id           string   `json:"id"`
-	MessageIds   []string `json:"msgIds"`
-	UndoGroupIds []string `json:"undoGroupIds"`
-	Category     string   `json:"cat"`
-	Position     int      `json:"pos"`
+	Type         string       `json:"typ"`
+	Cmd          GroupCommand `json:"cmd,omitempty"`
+	Id           string       `json:"id"`
+	MessageIds   []string     `json:"msgIds"`
+	UndoGroupIds []string     `json:"undoGroupIds"`
+	Category     string       `json:"cat"`
+	Position     int          `json:"pos"`
 }

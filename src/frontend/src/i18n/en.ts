@@ -158,6 +158,9 @@ export default {
       create: 'Group/Merge cards here',
       undo: 'Undo Group',
       popout: 'Remove from group',
+      deleteTitle: 'Confirm group deletion',
+      deleteText:
+        'This will delete the group and all cards and comments in it. Data cannot be recovered after it is deleted. Are you sure to proceed?',
       groupExceedsSize: 'Group too big! Exceeds message size limit',
       select: 'Select card to group/merge',
       deselect: 'Deselect',

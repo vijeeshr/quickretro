@@ -156,6 +156,9 @@ export default {
       create: 'Regrouper/fusionner les cartes ici',
       undo: 'Annuler le regroupement',
       popout: 'Retirer du groupe',
+      deleteTitle: 'Confirmer la suppression du groupe',
+      deleteText:
+        'Cela supprimera le groupe ainsi que toutes les cartes et tous les commentaires qu’il contient. Les données ne pourront pas être récupérées après leur suppression. Voulez-vous continuer ?',
       groupExceedsSize: 'Groupe trop volumineux ! La taille maximale du message est dépassée',
       select: 'Sélectionner pour regrouper',
       deselect: 'Désélectionner',
