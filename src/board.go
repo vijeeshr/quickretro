@@ -349,7 +349,7 @@ func validateAdminPasskey(r *http.Request, bodyPasskey string) bool {
 
 func HandleAdminVerify(w http.ResponseWriter, r *http.Request) {
 	var bodyReq AdminActionReq
-	_ = json.NewDecoder(r.Body).Decode(&bodyReq)
+	_ = json.UnmarshalRead(r.Body, &bodyReq)
 
 	if !validateAdminPasskey(r, bodyReq.Passkey) {
 		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
@@ -357,7 +357,7 @@ func HandleAdminVerify(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	_ = json.MarshalWrite(w, map[string]string{"status": "ok"})
 }
 
 func HandleAdminGetBoards(c *RedisConnector, w http.ResponseWriter, r *http.Request) {
@@ -395,7 +395,7 @@ func HandleAdminGetBoards(c *RedisConnector, w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(res)
+	_ = json.MarshalWrite(w, res)
 }
 
 func HandleAdminExtendExpiry(c *RedisConnector, w http.ResponseWriter, r *http.Request) {
@@ -420,7 +420,7 @@ func HandleAdminExtendExpiry(c *RedisConnector, w http.ResponseWriter, r *http.R
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(info)
+	_ = json.MarshalWrite(w, info)
 }
 
 func HandleAdminRemoveExpiry(c *RedisConnector, w http.ResponseWriter, r *http.Request) {
@@ -445,7 +445,7 @@ func HandleAdminRemoveExpiry(c *RedisConnector, w http.ResponseWriter, r *http.R
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(info)
+	_ = json.MarshalWrite(w, info)
 }
 
 func HandleAdminDeleteBoard(c *RedisConnector, w http.ResponseWriter, r *http.Request) {
@@ -469,5 +469,5 @@ func HandleAdminDeleteBoard(c *RedisConnector, w http.ResponseWriter, r *http.Re
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": "deleted", "boardId": req.BoardId})
+	_ = json.MarshalWrite(w, map[string]string{"status": "deleted", "boardId": req.BoardId})
 }
