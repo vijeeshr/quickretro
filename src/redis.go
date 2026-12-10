@@ -1251,10 +1251,12 @@ func (c *RedisConnector) collectAllBoardKeys(boardId string) []string {
 		boardColsKey(boardId),
 		boardMsgsKey(boardId),
 		boardPinnedMsgsKey(boardId),
+		boardPinnedGroupsKey(boardId),
 		boardCmtsKey(boardId),
 		boardUsersPresenceKey(boardId),
 		boardAllUsersKey(boardId),
 		boardUserXidKey(boardId),
+		boardGroupsKey(boardId),
 	}
 
 	readPipe := c.client.Pipeline()
@@ -1262,6 +1264,7 @@ func (c *RedisConnector) collectAllBoardKeys(boardId string) []string {
 	msgsCmd := readPipe.SMembers(ctx, boardMsgsKey(boardId))
 	cmtsCmd := readPipe.SMembers(ctx, boardCmtsKey(boardId))
 	usrsCmd := readPipe.SMembers(ctx, boardAllUsersKey(boardId))
+	groupsCmd := readPipe.SMembers(ctx, boardGroupsKey(boardId))
 	_, _ = readPipe.Exec(ctx)
 
 	for _, colId := range colsCmd.Val() {
@@ -1275,6 +1278,9 @@ func (c *RedisConnector) collectAllBoardKeys(boardId string) []string {
 	}
 	for _, uid := range usrsCmd.Val() {
 		keys = append(keys, boardUserKey(boardId, uid))
+	}
+	for _, groupId := range groupsCmd.Val() {
+		keys = append(keys, boardGroupKey(boardId, groupId), boardGroupMetaKey(boardId, groupId))
 	}
 	return keys
 }
