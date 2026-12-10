@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.24 AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.25 AS frontend-builder
 WORKDIR /app
 # node_modules directory is excluded with .dockerignore
 # Copy package files first for efficient caching
@@ -9,7 +9,7 @@ RUN npm ci
 COPY src/frontend/ .
 RUN npm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine3.24 AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25 AS backend-builder
 # TARGETOS and TARGETARCH are automatically set by Docker Buildx
 # Using --platform=$BUILDPLATFORM runs the Go compiler natively (fast),
 # then cross-compiles to the target via GOOS/GOARCH (instead of running
@@ -29,7 +29,7 @@ COPY --from=frontend-builder /app/dist frontend/dist
 # -ldflags "-s -w" removes debugging symbols, reducing binary size
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -tags netgo,osusergo -ldflags "-s -w" -o retroapp .
 
-FROM alpine:3.24 AS certs
+FROM alpine:3.25 AS certs
 RUN apk update && apk --no-cache upgrade ca-certificates
 # RUN apk --no-cache add ca-certificates
 
