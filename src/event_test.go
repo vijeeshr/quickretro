@@ -1,7 +1,8 @@
 package main
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"testing"
 )
 
@@ -29,13 +30,13 @@ func (m *mockHandler) Broadcast(_ *Event, _ *Message, _ *Hub) {
 	}
 }
 
-func marshalPayload(t *testing.T, v any) json.RawMessage {
+func marshalPayload(t *testing.T, v any) jsontext.Value {
 	t.Helper()
 	b, err := json.Marshal(v)
 	if err != nil {
 		t.Fatalf("json.Marshal failed: %v", err)
 	}
-	return b
+	return jsontext.Value(b)
 }
 
 // --------------------
@@ -70,10 +71,155 @@ func TestGetHandler_ValidType(t *testing.T) {
 	}
 }
 
+func TestGetHandler_PinEvent(t *testing.T) {
+	event := &Event{
+		Type: "pin",
+		Payload: marshalPayload(t, PinEvent{
+			ItemId: "item123",
+			Pin:    true,
+		}),
+	}
+
+	h, err := event.GetHandler()
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if h == nil {
+		t.Fatal("expected handler, got nil")
+	}
+
+	pinEvent, ok := h.(*PinEvent)
+	if !ok {
+		t.Fatalf("expected *PinEvent, got %T", h)
+	}
+
+	if pinEvent.ItemId != "item123" || !pinEvent.Pin {
+		t.Errorf("unexpected PinEvent values: %+v", pinEvent)
+	}
+}
+
+func TestGetHandler_GroupEvent_Subcommands(t *testing.T) {
+	tests := []struct {
+		name       string
+		event      GroupEvent
+		wantCmd    GroupCommand
+		wantId     string
+		wantMsgId  string
+		wantCat    string
+		wantMsgLen int
+	}{
+		{
+			name: "create subcommand",
+			event: GroupEvent{
+				Cmd:        GroupCmdCreate,
+				Id:         "group-1",
+				MessageIds: []string{"msg-1", "msg-2"},
+				Category:   "col01",
+				Position:   0,
+			},
+			wantCmd:    GroupCmdCreate,
+			wantId:     "group-1",
+			wantCat:    "col01",
+			wantMsgLen: 2,
+		},
+		{
+			name: "merge subcommand",
+			event: GroupEvent{
+				Cmd:        GroupCmdMerge,
+				Id:         "group-1",
+				MessageIds: []string{"msg-1", "msg-2", "msg-3"},
+				GroupIds:   []string{"group-2"},
+			},
+			wantCmd:    GroupCmdMerge,
+			wantId:     "group-1",
+			wantMsgLen: 3,
+		},
+		{
+			name: "ungroup subcommand",
+			event: GroupEvent{
+				Cmd: GroupCmdUngroup,
+				Id:  "group-1",
+			},
+			wantCmd: GroupCmdUngroup,
+			wantId:  "group-1",
+		},
+		{
+			name: "pop subcommand",
+			event: GroupEvent{
+				Cmd:       GroupCmdPop,
+				Id:        "group-1",
+				MessageId: "msg-2",
+			},
+			wantCmd:   GroupCmdPop,
+			wantId:    "group-1",
+			wantMsgId: "msg-2",
+		},
+		{
+			name: "catchange subcommand",
+			event: GroupEvent{
+				Cmd:      GroupCmdCatChange,
+				Id:       "group-1",
+				Category: "col02",
+			},
+			wantCmd: GroupCmdCatChange,
+			wantId:  "group-1",
+			wantCat: "col02",
+		},
+		{
+			name: "delete subcommand",
+			event: GroupEvent{
+				Cmd: GroupCmdDelete,
+				Id:  "group-1",
+			},
+			wantCmd: GroupCmdDelete,
+			wantId:  "group-1",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			event := &Event{
+				Type:    "grp",
+				Payload: marshalPayload(t, tc.event),
+			}
+
+			h, err := event.GetHandler()
+			if err != nil {
+				t.Fatalf("expected no error, got %v", err)
+			}
+			if h == nil {
+				t.Fatal("expected handler, got nil")
+			}
+
+			grpEvent, ok := h.(*GroupEvent)
+			if !ok {
+				t.Fatalf("expected *GroupEvent, got %T", h)
+			}
+
+			if grpEvent.Cmd != tc.wantCmd {
+				t.Errorf("expected cmd %q, got %q", tc.wantCmd, grpEvent.Cmd)
+			}
+			if grpEvent.Id != tc.wantId {
+				t.Errorf("expected id %q, got %q", tc.wantId, grpEvent.Id)
+			}
+			if tc.wantMsgId != "" && grpEvent.MessageId != tc.wantMsgId {
+				t.Errorf("expected msgId %q, got %q", tc.wantMsgId, grpEvent.MessageId)
+			}
+			if tc.wantCat != "" && grpEvent.Category != tc.wantCat {
+				t.Errorf("expected cat %q, got %q", tc.wantCat, grpEvent.Category)
+			}
+			if tc.wantMsgLen > 0 && len(grpEvent.MessageIds) != tc.wantMsgLen {
+				t.Errorf("expected %d messageIds, got %d", tc.wantMsgLen, len(grpEvent.MessageIds))
+			}
+		})
+	}
+}
+
 func TestGetHandler_UnknownType(t *testing.T) {
 	event := &Event{
 		Type:    "unknown",
-		Payload: json.RawMessage(`{}`),
+		Payload: jsontext.Value(`{}`),
 	}
 
 	h, err := event.GetHandler()
@@ -88,7 +234,7 @@ func TestGetHandler_UnknownType(t *testing.T) {
 func TestGetHandler_InvalidJSON(t *testing.T) {
 	event := &Event{
 		Type:    "msg",
-		Payload: json.RawMessage(`{"content": "missing_quote}`), // Invalid JSON //json.RawMessage(`{invalid json}`),
+		Payload: jsontext.Value(`{"content": "missing_quote}`), // Invalid JSON
 	}
 
 	h, err := event.GetHandler()
@@ -107,14 +253,14 @@ func TestGetHandler_InvalidJSON(t *testing.T) {
 func TestEvent_Handle_CallsHandler(t *testing.T) {
 	mock := &mockHandler{}
 
-	registry["test"] = func(_ json.RawMessage) (EventHandler, error) {
+	registry["test"] = func(_ jsontext.Value) (EventHandler, error) {
 		return mock, nil
 	}
 	t.Cleanup(func() { delete(registry, "test") })
 
 	event := &Event{
 		Type:    "test",
-		Payload: json.RawMessage(`{}`),
+		Payload: jsontext.Value(`{}`),
 	}
 
 	event.Handle(nil)
@@ -127,7 +273,7 @@ func TestEvent_Handle_CallsHandler(t *testing.T) {
 func TestEvent_Handle_UnknownType_DoesNotPanic(t *testing.T) {
 	event := &Event{
 		Type:    "nope",
-		Payload: json.RawMessage(`{}`),
+		Payload: jsontext.Value(`{}`),
 	}
 
 	// Should not panic
@@ -152,14 +298,14 @@ func TestEvent_Handle_UnknownType_DoesNotPanic(t *testing.T) {
 func TestEvent_Broadcast_CallsHandler(t *testing.T) {
 	mock := &mockHandler{}
 
-	registry["test"] = func(_ json.RawMessage) (EventHandler, error) {
+	registry["test"] = func(_ jsontext.Value) (EventHandler, error) {
 		return mock, nil
 	}
 	t.Cleanup(func() { delete(registry, "test") })
 
 	event := &Event{
 		Type:    "test",
-		Payload: json.RawMessage(`{}`),
+		Payload: jsontext.Value(`{}`),
 	}
 
 	event.Broadcast(nil, nil)
@@ -172,14 +318,14 @@ func TestEvent_Broadcast_CallsHandler(t *testing.T) {
 func TestEvent_Broadcast_RecoversFromPanic(t *testing.T) {
 	mock := &mockHandler{panicOnBroadcast: true}
 
-	registry["test"] = func(_ json.RawMessage) (EventHandler, error) {
+	registry["test"] = func(_ jsontext.Value) (EventHandler, error) {
 		return mock, nil
 	}
 	t.Cleanup(func() { delete(registry, "test") })
 
 	event := &Event{
 		Type:    "test",
-		Payload: json.RawMessage(`{}`),
+		Payload: jsontext.Value(`{}`),
 	}
 
 	// Should not panic

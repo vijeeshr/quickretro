@@ -6,6 +6,7 @@ export default {
     start: 'Avvia',
     stop: 'Ferma',
     copy: 'Copia',
+    close: 'Chiudi',
     board: 'Bacheca',
     toolTips: {
       darkTheme: 'Attiva tema scuro',
@@ -54,8 +55,12 @@ export default {
       shortText: 'Timer',
     },
     share: {
+      title: 'Copia e condividi il link',
       toolTip: 'Condividi bacheca',
       shortText: 'Condiv',
+      qrHelp: 'Chiunque può scansionare per unirsi direttamente alla bacheca',
+      qrAltText: 'Scansiona per unirti a questa bacheca',
+      linkCopied: 'Link della bacheca copiato. Condividilo con gli altri!',
     },
     theme: {
       shortText: 'Tema',
@@ -146,6 +151,17 @@ export default {
     },
     download: {
       jsonTooltip: 'Scarica come JSON',
+    },
+    group: {
+      create: 'Raggruppa/unisci le schede qui',
+      undo: 'Annulla raggruppamento',
+      popout: 'Rimuovi dal gruppo',
+      deleteTitle: 'Conferma eliminazione gruppo',
+      deleteText:
+        'Questo eliminerà il gruppo e tutte le schede e i commenti al suo interno. I dati non potranno essere recuperati dopo l’eliminazione. Vuoi davvero continuare?',
+      groupExceedsSize: 'Gruppo troppo grande! Supera il limite di dimensione del messaggio',
+      select: 'Seleziona per raggruppare',
+      deselect: 'Deseleziona',
     },
   },
   transferOwnership: {

@@ -6,6 +6,7 @@ export default {
     start: 'Start',
     stop: 'Stop',
     copy: 'Copy',
+    close: 'Close',
     board: 'Board',
     toolTips: {
       darkTheme: 'Turn on dark theme',
@@ -56,8 +57,12 @@ export default {
       shortText: 'Timer',
     },
     share: {
+      title: 'Copy and share below url to participants',
       toolTip: 'Share board with others',
       shortText: 'Share',
+      qrHelp: 'Anyone can scan to join this board',
+      qrAltText: 'Scan to join this board',
+      linkCopied: 'Board link copied. Share it with others!',
     },
     theme: {
       shortText: 'Theme',
@@ -148,6 +153,17 @@ export default {
     },
     download: {
       jsonTooltip: 'Download as JSON',
+    },
+    group: {
+      create: 'Group/Merge cards here',
+      undo: 'Undo Group',
+      popout: 'Remove from group',
+      deleteTitle: 'Confirm group deletion',
+      deleteText:
+        'This will delete the group and all cards and comments in it. Data cannot be recovered after it is deleted. Are you sure to proceed?',
+      groupExceedsSize: 'Group too big! Exceeds message size limit',
+      select: 'Select card to group/merge',
+      deselect: 'Deselect',
     },
   },
   transferOwnership: {

@@ -63,6 +63,9 @@ features:
   - icon: 🔦
     title: Focused View
     details: Highlight cards just for a User at a time.
+  - icon: 🗂️
+    title: Group / Merge Cards
+    details: Group related cards together to organize ideas and feedback.
   - icon: 🤖
     title: Smart CAPTCHA Integration
     details: Built-in integration with Cloudflare Turnstile.

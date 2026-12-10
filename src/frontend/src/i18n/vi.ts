@@ -6,6 +6,7 @@ export default {
     start: 'Bắt đầu',
     stop: 'Dừng',
     copy: 'Sao chép',
+    close: 'Đóng',
     board: 'Bảng',
     toolTips: {
       darkTheme: 'Bật chế độ tối',
@@ -56,8 +57,12 @@ export default {
       shortText: 'Hẹngiờ',
     },
     share: {
+      title: 'Sao chép và chia sẻ liên kết bên dưới cho người tham gia',
       toolTip: 'Chia sẻ bảng với người khác',
       shortText: 'Chiasẻ',
+      qrHelp: 'Bất kỳ ai cũng có thể quét để tham gia bảng trực tiếp',
+      qrAltText: 'Quét để tham gia bảng này',
+      linkCopied: 'Đã sao chép liên kết bảng. Hãy chia sẻ với người khác!',
     },
     theme: {
       shortText: 'Chủđề',
@@ -148,6 +153,17 @@ export default {
     },
     download: {
       jsonTooltip: 'Tải xuống dưới dạng JSON',
+    },
+    group: {
+      create: 'Nhóm/gộp thẻ tại đây',
+      undo: 'Hoàn tác nhóm',
+      popout: 'Xóa khỏi nhóm',
+      deleteTitle: 'Xác nhận xóa nhóm',
+      deleteText:
+        'Thao tác này sẽ xóa nhóm cùng tất cả thẻ và bình luận bên trong. Dữ liệu sẽ không thể khôi phục sau khi xóa. Bạn có chắc chắn muốn tiếp tục không?',
+      groupExceedsSize: 'Nhóm quá lớn! Vượt quá giới hạn kích thước tin nhắn',
+      select: 'Chọn thẻ để nhóm/gộp',
+      deselect: 'Bỏ chọn',
     },
   },
   transferOwnership: {

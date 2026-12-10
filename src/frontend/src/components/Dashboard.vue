@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref } from 'vue'
 import Avatar from './Avatar.vue'
 import Card from './Card.vue'
+import Group from './Group.vue'
 import Category from './Category.vue'
 import NewAnonymousCard from './NewAnonymousCard.vue'
 import NewCard from './NewCard.vue'
@@ -18,8 +19,8 @@ import {
   DeleteMessageResponse,
   LikeMessageEvent,
   LikeMessageResponse,
-  PinMessageEvent,
-  PinMessageResponse,
+  PinEvent,
+  PinResponse,
   TimerResponse,
   TimerEvent,
   CategoryChangeEvent,
@@ -32,6 +33,8 @@ import {
   TypedResponse,
   SettingsEvent,
   SettingsResponse,
+  GroupEvent,
+  GroupResponse,
 } from '../models/Requests'
 import TransferOwnershipModal from './TransferOwnershipModal.vue'
 import { OnlineUser } from '../models/OnlineUser'
@@ -67,6 +70,7 @@ import { CategoryDefinition } from '../models/CategoryDefinition'
 import { defaultCategories } from '../constants/defaultCategories'
 import { env } from '../env'
 import AvatarActivity from './AvatarActivity.vue'
+import { encodeQR } from 'qr'
 import {
   OFFLINE_LIKES_PANEL_ENABLED,
   TYPING_ACTIVITY_AUTO_DISABLE_AFTER_COUNT,
@@ -96,6 +100,9 @@ const boardName = ref('')
 const boardTeam = ref('')
 const boardCreatedAtUtcSeconds = ref(0)
 const shareLink = `${window.location.href}/join`
+const qrCodeDataUri = computed(
+  () => `data:image/svg+xml;base64,${btoa(encodeQR(shareLink, 'svg'))}`
+)
 const isSpotlightOn = ref(false)
 const spotlightFor = ref<{ byxid: string; nickname: string } | null>(null)
 const boardExpiryLocalTime = ref('')
@@ -105,7 +112,84 @@ let socket: WebSocket
 const cards = ref<MessageResponse[]>([]) // Todo: Rework models
 const commentsMap = ref(new Map<string, MessageResponse[]>()) // map of messageId -> [comments]
 const pinnedMessageIds = ref<Set<string>>(new Set())
+const pinnedGroupIds = ref<Set<string>>(new Set())
+const selectedCardIds = ref<Set<string>>(new Set())
 
+const groups = ref<GroupResponse[]>([])
+
+type ColumnItem =
+  | { kind: 'card'; key: string; card: MessageResponse }
+  | { kind: 'group'; key: string; group: GroupResponse; messages: MessageResponse[] }
+
+const groupMessages = (group: GroupResponse) =>
+  group.msgIds
+    .map(messageId => cards.value.find(card => card.id === messageId))
+    .filter((card): card is MessageResponse => card !== undefined)
+
+const groupComments = (group: GroupResponse) =>
+  groupMessages(group).flatMap(card => commentsMap.value.get(card.id) || [])
+
+const groupedCardIds = computed(() => {
+  const ids = new Set<string>()
+  groups.value.forEach(group => group.msgIds.forEach(id => ids.add(id)))
+  return ids
+})
+
+const getItemLikesCount = (item: ColumnItem): number =>
+  item.kind === 'card'
+    ? item.card.likes + item.card.offline_likes
+    : item.messages.reduce((sum, msg) => sum + msg.likes + msg.offline_likes, 0)
+
+const getItemCommentsCount = (item: ColumnItem): number =>
+  item.kind === 'card'
+    ? (commentsMap.value.get(item.card.id)?.length ?? 0)
+    : item.messages.reduce((sum, msg) => sum + (commentsMap.value.get(msg.id)?.length ?? 0), 0)
+
+const isItemPinned = (item: ColumnItem): boolean =>
+  item.kind === 'card'
+    ? pinnedMessageIds.value.has(item.card.id)
+    : pinnedGroupIds.value.has(item.group.id)
+
+const columnItems = (columnId: string): ColumnItem[] => {
+  // Keep the existing card sorting rules (including pinned cards first) when
+  // rendering cards alongside groups.
+  const items: ColumnItem[] = filterCards(columnId)
+    .filter(card => !groupedCardIds.value.has(card.id))
+    .map(card => ({ kind: 'card', key: `card-${card.id}`, card }))
+
+  const groupsForColumn = groups.value
+    .filter(group => group.cat === columnId)
+    .map(group => ({ group, messages: groupMessages(group) }))
+    .filter(({ messages }) => messages.length > 0)
+    .sort((a, b) => a.group.pos - b.group.pos)
+
+  for (const { group, messages } of groupsForColumn) {
+    items.splice(Math.min(group.pos, items.length), 0, {
+      kind: 'group',
+      key: `group-${group.id}`,
+      group,
+      messages,
+    })
+  }
+
+  // Cards and groups have separate pin state, and both participate in active sort.
+  return items.sort((a, b) => {
+    const aPinned = isItemPinned(a) ? 1 : 0
+    const bPinned = isItemPinned(b) ? 1 : 0
+    if (aPinned !== bPinned) {
+      return bPinned - aPinned
+    }
+
+    if (activeSort.value === 'likes') {
+      return getItemLikesCount(b) - getItemLikesCount(a)
+    }
+    if (activeSort.value === 'comments') {
+      return getItemCommentsCount(b) - getItemCommentsCount(a)
+    }
+
+    return 0
+  })
+}
 const columns = ref<BoardColumn[]>([])
 const onlineUsers = ref<OnlineUser[]>([])
 
@@ -131,6 +215,11 @@ const updateLeftSidebarSticky = () =>
 const updateRightSidebarSticky = () =>
   updateSidebarSticky(rightSidebarContentRef, isRightSidebarSticky)
 
+const isShareDialogOpen = ref(false)
+const setIsShareDialogOpen = (value: boolean) => {
+  isShareDialogOpen.value = value
+}
+
 const isTimerDialogOpen = ref(false)
 const setIsTimerDialogOpen = (value: boolean) => {
   isTimerDialogOpen.value = value
@@ -144,6 +233,24 @@ const onCountdownProgressUpdate = (value: boolean) => {
 const isDeleteAllDialogOpen = ref(false)
 const setIsDeleteAllDialogOpen = (value: boolean) => {
   isDeleteAllDialogOpen.value = value
+}
+
+const isDeleteGroupDialogOpen = ref(false)
+const pendingDeleteGroupId = ref<string | null>(null)
+const setIsDeleteGroupDialogOpen = (value: boolean) => {
+  isDeleteGroupDialogOpen.value = value
+  if (!value) {
+    pendingDeleteGroupId.value = null
+  }
+}
+
+const isDeleteCardDialogOpen = ref(false)
+const pendingDeleteCard = ref<{ cardId: string; groupId?: string } | null>(null)
+const setIsDeleteCardDialogOpen = (value: boolean) => {
+  isDeleteCardDialogOpen.value = value
+  if (!value) {
+    pendingDeleteCard.value = null
+  }
 }
 
 const isLanguageDialogOpen = ref(false)
@@ -582,9 +689,21 @@ const onCommentUpdated = (comment: DraftMessage) => {
   })
 }
 
-const onDeleted = (cardId: string) => {
+const onDeleted = (cardId: string, groupId?: string) => {
+  if (isLocked.value) return
+  pendingDeleteCard.value = { cardId, groupId }
+  isDeleteCardDialogOpen.value = true
+}
+
+const confirmDeleteCard = () => {
+  if (isLocked.value || !pendingDeleteCard.value) {
+    setIsDeleteCardDialogOpen(false)
+    return
+  }
+  const { cardId, groupId } = pendingDeleteCard.value
   const commentIds = getCommentIds(cardId)
-  dispatchEvent<DeleteMessageEvent>('del', { msgId: cardId, commentIds: commentIds })
+  dispatchEvent<DeleteMessageEvent>('del', { msgId: cardId, commentIds, groupId })
+  setIsDeleteCardDialogOpen(false)
 }
 
 const onCommentDeleted = (commendId: string) => {
@@ -595,9 +714,123 @@ const onLiked = (likeMessage: LikeMessage) => {
   dispatchEvent<LikeMessageEvent>('like', { msgId: likeMessage.msgId, like: likeMessage.like })
 }
 
-const onPinToggled = (msgId: string) => {
-  const isPinned = pinnedMessageIds.value.has(msgId)
-  dispatchEvent<PinMessageEvent>('pin', { msgId, pin: !isPinned })
+const onPinToggled = (itemId: string) => {
+  const isGroup = groups.value.some(g => g.id === itemId)
+  const isPinned = isGroup ? pinnedGroupIds.value.has(itemId) : pinnedMessageIds.value.has(itemId)
+  dispatchEvent<PinEvent>('pin', { itemId, pin: !isPinned })
+}
+
+const onSelectToggled = (cardIds: string | string[], isSelected: boolean) => {
+  const ids = Array.isArray(cardIds) ? cardIds : [cardIds]
+  ids.forEach(cardId => {
+    if (isSelected) {
+      selectedCardIds.value.add(cardId)
+    } else {
+      selectedCardIds.value.delete(cardId)
+    }
+  })
+}
+
+type GroupHereTarget = string | { groupId: string; messageIds: string[] }
+
+const onGroupHere = (target: GroupHereTarget) => {
+  if (!isOwner.value || isLocked.value) return
+
+  const isExistingGroup = typeof target !== 'string'
+  const targetMessageIds = typeof target === 'string' ? [target] : target.messageIds
+  const anchor = cards.value.find(card => card.id === targetMessageIds[0])
+  if (!anchor) return
+
+  const messageIds = [...targetMessageIds, ...selectedCardIds.value].filter(
+    (id, index, ids) => ids.indexOf(id) === index && cards.value.some(card => card.id === id)
+  )
+  if (messageIds.length < 2) return
+
+  const affectedGroupIds = groups.value
+    .filter(group => group.msgIds.some(messageId => messageIds.includes(messageId)))
+    .map(group => group.id)
+
+  if (isExistingGroup) {
+    const payload: GroupEvent = {
+      cmd: 'merge',
+      id: target.groupId,
+      messageIds,
+      groupIds: affectedGroupIds,
+    }
+    if (exceedsEventRequestMaxSize<GroupEvent>('grp', payload)) {
+      toast.error(t('dashboard.group.groupExceedsSize'))
+      return
+    }
+    dispatchEvent<GroupEvent>('grp', payload)
+  } else {
+    const position = cards.value
+      .filter(card => card.cat === anchor.cat)
+      .findIndex(card => card.id === anchor.id)
+    const payload: GroupEvent = {
+      cmd: 'create',
+      id: crypto.randomUUID(),
+      messageIds,
+      groupIds: affectedGroupIds,
+      cat: anchor.cat,
+      pos: Math.max(0, position),
+    }
+    if (exceedsEventRequestMaxSize<GroupEvent>('grp', payload)) {
+      toast.error(t('dashboard.group.groupExceedsSize'))
+      return
+    }
+    dispatchEvent<GroupEvent>('grp', payload)
+  }
+  selectedCardIds.value.clear()
+}
+
+const onUngroup = (groupId: string) => {
+  if (!isOwner.value || isLocked.value) return
+  dispatchEvent<GroupEvent>('grp', {
+    cmd: 'ungroup',
+    id: groupId,
+  })
+}
+
+const openDeleteGroupDialog = (groupId: string) => {
+  if (!isOwner.value || isLocked.value) return
+  pendingDeleteGroupId.value = groupId
+  isDeleteGroupDialogOpen.value = true
+}
+
+const confirmDeleteGroup = () => {
+  if (!isOwner.value || isLocked.value || !pendingDeleteGroupId.value) {
+    setIsDeleteGroupDialogOpen(false)
+    return
+  }
+  dispatchEvent<GroupEvent>('grp', {
+    cmd: 'del',
+    id: pendingDeleteGroupId.value,
+  })
+  setIsDeleteGroupDialogOpen(false)
+}
+
+const onPopoutGroup = ({ groupId, card }: { groupId: string; card: MessageResponse }) => {
+  if (!isOwner.value || isLocked.value) return
+  dispatchEvent<GroupEvent>('grp', {
+    cmd: 'pop',
+    id: groupId,
+    msgId: card.id,
+  })
+}
+
+const onGroupCategoryChanged = ({
+  groupId,
+  newCategoryId,
+}: {
+  groupId: string
+  newCategoryId: string
+}) => {
+  if (!isOwner.value || isLocked.value) return
+  dispatchEvent<GroupEvent>('grp', {
+    cmd: 'catchange',
+    id: groupId,
+    cat: newCategoryId,
+  })
 }
 
 const onCategoryChanged = (pyl: CategoryChangeMessage) => {
@@ -710,6 +943,21 @@ const generateDocument = (includeComments = false, includeNames = false) => {
   print(includeComments, includeNames)
 }
 
+const cardToJson = (card: MessageResponse, columnText: string) => {
+  const cardComments = commentsMap.value.get(card.id) || []
+  return {
+    column: { id: card.cat, text: columnText },
+    content: card.msg,
+    user: card.anon ? t(`common.anonymous`) : card.nickname || '',
+    likes: card.likes,
+    offlineLikes: card.offline_likes,
+    comments: cardComments.map(comment => ({
+      content: comment.msg,
+      user: comment.anon ? t(`common.anonymous`) : comment.nickname || '',
+    })),
+  }
+}
+
 const downloadJson = () => {
   const data = {
     version: 1,
@@ -721,24 +969,12 @@ const downloadJson = () => {
       createdDateUtcSeconds: boardCreatedAtUtcSeconds.value,
     },
     messages: columns.value.flatMap(col => {
-      return filterCards(col.id).map(card => {
-        const columnText = col.isDefault ? t(`dashboard.columns.${col.id}`) : col.text
-        const cardComments = commentsMap.value.get(card.id) || []
-
-        return {
-          column: {
-            id: card.cat,
-            text: columnText,
-          },
-          content: card.msg,
-          user: card.anon ? t(`common.anonymous`) : card.nickname || '',
-          likes: card.likes,
-          offlineLikes: card.offline_likes,
-          comments: cardComments.map(comment => ({
-            content: comment.msg,
-            user: comment.anon ? t(`common.anonymous`) : comment.nickname || '',
-          })),
+      const columnText = col.isDefault ? t(`dashboard.columns.${col.id}`) : col.text
+      return columnItems(col.id).map(item => {
+        if (item.kind === 'group') {
+          return { group: true, messages: item.messages.map(card => cardToJson(card, columnText)) }
         }
+        return cardToJson(item.card, columnText)
       })
     }),
   }
@@ -847,6 +1083,12 @@ const print = async (includeComments: boolean, includeNames: boolean) => {
                             background-color: #ffffff;
                         }
 
+                        .print-group {
+                            // border-left: 2px solid #94a3b8;
+                            padding-left: 0.5rem;
+                            margin: 0.35rem 0;
+                        }
+
                         .print-card-content {
                             font-weight: 500;
                         }
@@ -887,53 +1129,51 @@ const print = async (includeComments: boolean, includeNames: boolean) => {
                         <div class="print-category" style="background-color:${getHexizedColor(col.color)};color:white">
                             ${col.isDefault ? t(`dashboard.columns.${col.id}`) : sanitize(col.text)}
                         </div>
-                        ${filterCards(col.id)
-                          .filter(c => c.msg && c.msg.trim() !== '')
-                          .map(c => {
-                            // Handle Name associated formatting
-                            let textContent = sanitize(c.msg)
-                            if (includeNames) {
-                              const prefix = c.anon
-                                ? t('common.anonymous')
-                                : sanitize(c.nickname) || t('common.anonymous')
-                              textContent = `<strong>${sanitize(prefix)}:</strong> ${textContent}`
-                            }
-
-                            // Render comments conditionally
-                            let commentsHtml = ''
-                            if (includeComments) {
-                              const cardComments = commentsMap.value.get(c.id) || []
-                              if (cardComments.length > 0) {
-                                const listItems = cardComments
-                                  .map(comment => {
-                                    let authorPrefix = ''
-
-                                    // Consider names for comments
-                                    if (includeNames) {
-                                      const name = comment.anon
-                                        ? t('common.anonymous')
-                                        : sanitize(comment.nickname) || t('common.anonymous')
-                                      authorPrefix = `<strong>${sanitize(name)}:</strong> `
-                                    }
-
-                                    return `
-                                      <div class="print-comment">
-                                        ↳ ${authorPrefix}${sanitize(comment.msg)}
-                                      </div>
-                                    `
-                                  })
-                                  .join('')
-                                commentsHtml = `<div class="print-comments-container" style="border-left: 2px solid ${getHexizedColor(col.color)};">${listItems}</div>`
+                        ${columnItems(col.id)
+                          .map(item => {
+                            // Helper to render a single card to HTML
+                            const renderCard = (c: MessageResponse) => {
+                              if (!c.msg || c.msg.trim() === '') return ''
+                              let textContent = sanitize(c.msg)
+                              if (includeNames) {
+                                const prefix = c.anon
+                                  ? t('common.anonymous')
+                                  : sanitize(c.nickname) || t('common.anonymous')
+                                textContent = `<strong>${sanitize(prefix)}:</strong> ${textContent}`
                               }
+                              let commentsHtml = ''
+                              if (includeComments) {
+                                const cardComments = commentsMap.value.get(c.id) || []
+                                if (cardComments.length > 0) {
+                                  const listItems = cardComments
+                                    .map(comment => {
+                                      let authorPrefix = ''
+                                      if (includeNames) {
+                                        const name = comment.anon
+                                          ? t('common.anonymous')
+                                          : sanitize(comment.nickname) || t('common.anonymous')
+                                        authorPrefix = `<strong>${sanitize(name)}:</strong> `
+                                      }
+                                      return `<div class="print-comment">↳ ${authorPrefix}${sanitize(comment.msg)}</div>`
+                                    })
+                                    .join('')
+                                  commentsHtml = `<div class="print-comments-container" style="border-left: 2px solid ${getHexizedColor(col.color)};">${listItems}</div>`
+                                }
+                              }
+                              return `<div class="print-card"><div class="print-card-content">${textContent}</div>${commentsHtml}</div>`
                             }
 
-                            return `
-                              <div class="print-card">
-                                <div class="print-card-content">${textContent}</div>
-                                ${commentsHtml}
-                              </div>
-                            `
+                            if (item.kind === 'group') {
+                              const groupCardsHtml = item.messages
+                                .map(renderCard)
+                                .filter(Boolean)
+                                .join('')
+                              if (!groupCardsHtml) return ''
+                              return `<div class="print-group" style="border-left: 2px solid ${getHexizedColor(col.color)};">${groupCardsHtml}</div>`
+                            }
+                            return renderCard(item.card)
                           })
+                          .filter(Boolean)
                           .join('')}
                     </div>
                     `
@@ -988,10 +1228,21 @@ const print = async (includeComments: boolean, includeNames: boolean) => {
   }
 }
 
+const share = async () => {
+  isShareDialogOpen.value = true
+  try {
+    await navigator.clipboard.writeText(shareLink)
+    toast.success(t('dashboard.share.linkCopied'))
+  } catch {
+    // Silently ignore as user can still copy from the dialog
+  }
+}
+
 const copyShareLink = async () => {
   try {
     await navigator.clipboard.writeText(shareLink)
-    toast.success(t('common.share.linkCopied'))
+    toast.success(t('dashboard.share.linkCopied'))
+    setIsShareDialogOpen(false)
   } catch {
     toast.error(t('common.share.linkCopyError'))
   }
@@ -1078,6 +1329,7 @@ const onRegisterResponse = (response: RegisterResponse) => {
     .slice() // create a shallow copy (to avoid mutating response.columns)
     .sort((a, b) => a.pos - b.pos)
   pinnedMessageIds.value = new Set(response.pins || [])
+  pinnedGroupIds.value = new Set(response.groupPins || [])
   cards.value = []
   cards.value.push(...response.messages)
 
@@ -1088,6 +1340,8 @@ const onRegisterResponse = (response: RegisterResponse) => {
     map.get(comment.pid)!.push(comment)
   })
   commentsMap.value = map
+  groups.value = response.groups || []
+  selectedCardIds.value.clear()
 
   // Show welcome popup for newly created board owner
   if (response.isBoardOwner && response.showWelcomePopup) {
@@ -1184,6 +1438,13 @@ const onDeleteMessageResponse = (response: DeleteMessageResponse) => {
     commentsMap.value.delete(response.id) // remove associated comments
     pinnedMessageIds.value.delete(response.id)
     cards.value.splice(messageIndex, 1)
+    if (response.undoGroupIds?.length) {
+      const undoIds = new Set(response.undoGroupIds)
+      // Deleting the second-last group card also ungroups it on the server,
+      // which clears any pin used to represent that group.
+      undoIds.forEach(groupId => pinnedGroupIds.value.delete(groupId))
+      groups.value = groups.value.filter(group => !undoIds.has(group.id))
+    }
     // Re-adjust spotlight
     if (isSpotlightOn.value) {
       const users = usersWithCards.value
@@ -1212,6 +1473,71 @@ const onDeleteMessageResponse = (response: DeleteMessageResponse) => {
   }
 }
 
+const onGroupResponse = (response: GroupResponse) => {
+  // Todo: Refactor. response.cmd is only used for 'del' command for now.
+  if (response.cmd === 'del') {
+    const targetGroup = groups.value.find(group => group.id === response.id)
+    const deletedMessageIds = new Set<string>([
+      ...(response.msgIds || []),
+      ...(targetGroup?.msgIds || []),
+    ])
+    deletedMessageIds.forEach(messageId => {
+      commentsMap.value.delete(messageId)
+      pinnedMessageIds.value.delete(messageId)
+      selectedCardIds.value.delete(messageId)
+    })
+    if (deletedMessageIds.size > 0) {
+      cards.value = cards.value.filter(card => !deletedMessageIds.has(card.id))
+    }
+
+    const removedGroupIds = new Set<string>([response.id, ...(response.undoGroupIds || [])])
+    removedGroupIds.forEach(groupId => pinnedGroupIds.value.delete(groupId))
+    groups.value = groups.value.filter(group => !removedGroupIds.has(group.id))
+
+    if (isSpotlightOn.value) {
+      const users = usersWithCards.value
+      if (users.length === 0) {
+        closeSpotlight()
+      } else if (!users.some(u => u.byxid === spotlightFor.value?.byxid)) {
+        nextSpotlight()
+      }
+    }
+    return
+  }
+
+  if (response.undoGroupIds?.length > 0) {
+    const undoIds = new Set(response.undoGroupIds)
+    // The backend removes pins belonging to groups that are removed or merged.
+    undoIds.forEach(groupId => pinnedGroupIds.value.delete(groupId))
+    groups.value = groups.value.filter(group => !undoIds.has(group.id))
+  }
+  if (response.msgIds.length > 0) {
+    // The server normalizes every group member to the group's category.
+    // Mirror that immediately so the ungrouped and grouped views stay in sync.
+    response.msgIds.forEach(messageId => {
+      const card = cards.value.find(candidate => candidate.id === messageId)
+      if (card) {
+        card.cat = response.cat
+      }
+      const comments = commentsMap.value.get(messageId)
+      if (comments?.length) {
+        commentsMap.value.set(
+          messageId,
+          comments.map(comment => ({ ...comment, cat: response.cat }))
+        )
+      }
+    })
+
+    const index = groups.value.findIndex(group => group.id === response.id)
+    if (index === -1) {
+      groups.value.push(response)
+    } else {
+      groups.value[index] = response
+    }
+  }
+  selectedCardIds.value.clear()
+}
+
 const onDeleteAllResponse = () => {
   window.location.reload()
 }
@@ -1224,6 +1550,7 @@ const onCategoryChangeResponse = (response: CategoryChangeResponse) => {
   if (index !== -1) {
     cards.value[index].cat = newCat
   }
+
   // Update category of associated comments
   const comments = commentsMap.value.get(msgId)
   if (comments && comments.length > 0) {
@@ -1251,11 +1578,14 @@ const onLikeMessageResponse = (response: LikeMessageResponse) => {
   }
 }
 
-const onPinMessageResponse = (response: PinMessageResponse) => {
+const onPinResponse = (response: PinResponse) => {
+  const targetSet = groups.value.some(g => g.id === response.id)
+    ? pinnedGroupIds.value
+    : pinnedMessageIds.value
   if (response.pin) {
-    pinnedMessageIds.value.add(response.id)
+    targetSet.add(response.id)
   } else {
-    pinnedMessageIds.value.delete(response.id)
+    targetSet.delete(response.id)
   }
 }
 
@@ -1449,6 +1779,9 @@ const socketOnMessage = (event: MessageEvent<string>) => {
       case 'del':
         onDeleteMessageResponse(response)
         break
+      case 'grp':
+        onGroupResponse(response)
+        break
       case 'delall':
         onDeleteAllResponse()
         break
@@ -1459,7 +1792,7 @@ const socketOnMessage = (event: MessageEvent<string>) => {
         onLikeMessageResponse(response)
         break
       case 'pin':
-        onPinMessageResponse(response)
+        onPinResponse(response)
         break
       case 'timer':
         onTimerResponse(response)
@@ -1646,6 +1979,55 @@ onUnmounted(() => {
       </div>
     </Dialog>
 
+    <!-- Dialog to share url -->
+    <Dialog :open="isShareDialogOpen" class="relative z-60" @close="setIsShareDialogOpen">
+      <!-- The backdrop, rendered as a fixed sibling to the panel container -->
+      <div class="fixed inset-0 bg-black/30" aria-hidden="true" />
+      <div class="fixed inset-0 flex w-screen items-center justify-center p-4">
+        <DialogPanel
+          class="max-w-sm w-full rounded-2xl bg-white dark:bg-gray-800 p-5 text-left align-middle shadow-xl"
+        >
+          <DialogTitle
+            as="h3"
+            class="text-lg font-medium leading-6 text-gray-900 dark:text-gray-200 select-none"
+            >{{ t('dashboard.share.title') }}
+          </DialogTitle>
+          <article
+            class="select-all break-all bg-slate-100 dark:bg-slate-700 dark:text-gray-100 mt-1 p-1 rounded-md text-sm"
+          >
+            {{ shareLink }}
+          </article>
+          <div class="mt-2 flex gap-2">
+            <button
+              type="button"
+              class="flex-1 px-4 py-2 text-sm shadow-md font-medium rounded-md border bg-sky-100 hover:bg-sky-400 border-sky-300 text-sky-600 hover:text-white dark:bg-sky-800 dark:hover:bg-sky-600 dark:border-sky-700 dark:text-sky-100 hover:border-transparent select-none focus:outline-hidden focus:ring-0"
+              @click="copyShareLink"
+            >
+              {{ t('common.copy') }}
+            </button>
+            <button
+              type="button"
+              class="flex-1 px-4 py-2 text-sm shadow-md font-medium rounded-md border bg-gray-100 hover:bg-gray-200 border-gray-300 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:border-gray-600 dark:text-gray-200 hover:border-transparent select-none focus:outline-hidden focus:ring-0"
+              @click="setIsShareDialogOpen(false)"
+            >
+              {{ t('common.close') }}
+            </button>
+          </div>
+          <!-- QR Code -->
+          <div class="flex flex-col items-center mt-2">
+            <img
+              :src="qrCodeDataUri"
+              :alt="t('dashboard.share.qrAltText')"
+              class="bg-white rounded-lg shadow-sm size-40 select-none"
+            />
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400 text-center select-none">
+              {{ t('dashboard.share.qrHelp') }}
+            </p>
+          </div>
+        </DialogPanel>
+      </div>
+    </Dialog>
+
     <!-- Dialog for Language selection -->
     <Dialog :open="isLanguageDialogOpen" class="relative z-60" @close="setIsLanguageDialogOpen">
       <!-- The backdrop, rendered as a fixed sibling to the panel container -->
@@ -1711,6 +2093,82 @@ onUnmounted(() => {
           >
             {{ t('dashboard.autoDeleteSchedule', { date: boardExpiryLocalTime }) }}
           </p>
+        </DialogPanel>
+      </div>
+    </Dialog>
+
+    <!-- Dialog for Delete Card Confirmation -->
+    <Dialog :open="isDeleteCardDialogOpen" class="relative z-60" @close="setIsDeleteCardDialogOpen">
+      <!-- The backdrop, rendered as a fixed sibling to the panel container -->
+      <div class="fixed inset-0 bg-black/30" aria-hidden="true" />
+      <div class="fixed inset-0 flex w-screen items-center justify-center p-4">
+        <DialogPanel
+          class="max-w-sm rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl"
+        >
+          <DialogTitle
+            as="h3"
+            class="text-lg font-medium leading-6 text-gray-900 dark:text-gray-200 select-none"
+            >{{ t('dashboard.delete.title') }}
+          </DialogTitle>
+          <p class="text-gray-900 dark:text-gray-200 select-none mt-1">
+            {{ t('dashboard.delete.text') }}
+          </p>
+          <div class="flex justify-center mt-4 space-x-2">
+            <button
+              type="button"
+              class="px-4 py-2 text-sm w-full shadow-md font-medium rounded-md border bg-sky-100 hover:bg-sky-400 border-sky-300 text-sky-600 hover:text-white dark:bg-sky-800 dark:hover:bg-sky-600 dark:border-sky-700 dark:text-sky-100 hover:border-transparent select-none focus:outline-hidden focus:ring-0"
+              @click="setIsDeleteCardDialogOpen(false)"
+            >
+              {{ t('dashboard.delete.cancelDelete') }}
+            </button>
+            <button
+              type="button"
+              class="px-4 py-2 text-sm w-full shadow-md font-medium rounded-md border bg-red-100 hover:bg-red-400 border-red-300 text-red-600 hover:text-white hover:border-transparent dark:bg-red-800 dark:hover:bg-red-600 dark:border-red-700 dark:text-red-100 select-none focus:outline-hidden focus:ring-0"
+              @click="confirmDeleteCard()"
+            >
+              {{ t('dashboard.delete.continueDelete') }}
+            </button>
+          </div>
+        </DialogPanel>
+      </div>
+    </Dialog>
+
+    <!-- Dialog for Delete Group Confirmation -->
+    <Dialog
+      :open="isDeleteGroupDialogOpen"
+      class="relative z-60"
+      @close="setIsDeleteGroupDialogOpen"
+    >
+      <!-- The backdrop, rendered as a fixed sibling to the panel container -->
+      <div class="fixed inset-0 bg-black/30" aria-hidden="true" />
+      <div class="fixed inset-0 flex w-screen items-center justify-center p-4">
+        <DialogPanel
+          class="max-w-sm rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl"
+        >
+          <DialogTitle
+            as="h3"
+            class="text-lg font-medium leading-6 text-gray-900 dark:text-gray-200 select-none"
+            >{{ t('dashboard.group.deleteTitle') }}
+          </DialogTitle>
+          <p class="text-gray-900 dark:text-gray-200 select-none mt-1">
+            {{ t('dashboard.group.deleteText') }}
+          </p>
+          <div class="flex justify-center mt-4 space-x-2">
+            <button
+              type="button"
+              class="px-4 py-2 text-sm w-full shadow-md font-medium rounded-md border bg-sky-100 hover:bg-sky-400 border-sky-300 text-sky-600 hover:text-white dark:bg-sky-800 dark:hover:bg-sky-600 dark:border-sky-700 dark:text-sky-100 hover:border-transparent select-none focus:outline-hidden focus:ring-0"
+              @click="setIsDeleteGroupDialogOpen(false)"
+            >
+              {{ t('dashboard.delete.cancelDelete') }}
+            </button>
+            <button
+              type="button"
+              class="px-4 py-2 text-sm w-full shadow-md font-medium rounded-md border bg-red-100 hover:bg-red-400 border-red-300 text-red-600 hover:text-white hover:border-transparent dark:bg-red-800 dark:hover:bg-red-600 dark:border-red-700 dark:text-red-100 select-none focus:outline-hidden focus:ring-0"
+              @click="confirmDeleteGroup()"
+            >
+              {{ t('dashboard.delete.continueDelete') }}
+            </button>
+          </div>
         </DialogPanel>
       </div>
     </Dialog>
@@ -2013,7 +2471,7 @@ onUnmounted(() => {
         <div
           :title="t('dashboard.share.toolTip')"
           class="flex flex-col items-center mb-2 group cursor-pointer"
-          @click="copyShareLink"
+          @click="share"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -2961,40 +3419,89 @@ onUnmounted(() => {
             @invalid-content="onInvalidContent"
             @discard="onDiscard"
           />
-          <Card
-            v-for="card in filterCards(column.id)"
-            :key="card.id"
-            :card="card"
-            :comments="filterComments(card.id)"
-            :current-user-nickname="nickname"
-            :mask="isMasked"
-            :can-manage="isOwner"
-            :categories="columns"
-            :locked="isLocked"
-            :show-offline-likes-panel="showOfflineLikesPanel"
-            :is-pinned="pinnedMessageIds.has(card.id)"
-            :class="{
-              'bg-white dark:bg-gray-400 opacity-10 z-51 pointer-events-none':
-                isSpotlightOn && usersWithCards.length > 0 && card.byxid !== spotlightFor?.byxid,
-              'bg-black dark:bg-black border border-gray-200 z-51':
-                isSpotlightOn && usersWithCards.length > 0 && card.byxid === spotlightFor?.byxid,
-            }"
-            @updated="onUpdated"
-            @deleted="onDeleted"
-            @liked="onLiked"
-            @pin-toggled="onPinToggled"
-            @category-changed="onCategoryChanged"
-            @invalid-content="onInvalidContent"
-            @avatar-clicked="showSpotlightFor"
-            @discard="notifyForLostMessages({ dueToLock: true })"
-            @comment-added="onCommentAdded"
-            @comment-updated="onCommentUpdated"
-            @comment-deleted="onCommentDeleted"
-            @comment-discard="notifyForLostMessages({ dueToLock: true })"
-            @comment-invalid-content="onCommentInvalidContent"
-            @typing="onTyping"
-            @offline-likes-changed="onOfflineLikesChanged"
-          />
+          <template v-for="item in columnItems(column.id)" :key="item.key">
+            <Group
+              v-if="item.kind === 'group'"
+              :id="item.group.id"
+              :messages="item.messages"
+              :comments="groupComments(item.group)"
+              :current-user-nickname="nickname"
+              :mask="isMasked"
+              :can-manage="isOwner"
+              :categories="columns"
+              :locked="isLocked"
+              :show-offline-likes-panel="false"
+              :is-pinned="pinnedGroupIds.has(item.group.id)"
+              :is-selected="item.messages.every(card => selectedCardIds.has(card.id))"
+              :selected-card-count="selectedCardIds.size"
+              :class="{
+                'bg-white dark:bg-gray-400 opacity-10 z-51 pointer-events-none':
+                  isSpotlightOn &&
+                  usersWithCards.length > 0 &&
+                  !item.messages.some(card => card.byxid === spotlightFor?.byxid),
+                'bg-black dark:bg-black border border-gray-200 z-51':
+                  isSpotlightOn &&
+                  usersWithCards.length > 0 &&
+                  item.messages.some(card => card.byxid === spotlightFor?.byxid),
+              }"
+              @updated="onUpdated"
+              @deleted="onDeleted"
+              @delete-group="openDeleteGroupDialog"
+              @pin-toggled="onPinToggled"
+              @select-toggled="onSelectToggled"
+              @group-here="onGroupHere"
+              @ungroup="onUngroup"
+              @popout="onPopoutGroup"
+              @liked="onLiked"
+              @category-changed="onGroupCategoryChanged"
+              @invalid-content="onInvalidContent"
+              @avatar-clicked="showSpotlightFor"
+              @comment-added="onCommentAdded"
+              @comment-updated="onCommentUpdated"
+              @comment-deleted="onCommentDeleted"
+            />
+            <Card
+              v-else
+              :card="item.card"
+              :comments="filterComments(item.card.id)"
+              :current-user-nickname="nickname"
+              :mask="isMasked"
+              :can-manage="isOwner"
+              :categories="columns"
+              :locked="isLocked"
+              :show-offline-likes-panel="showOfflineLikesPanel"
+              :is-pinned="pinnedMessageIds.has(item.card.id)"
+              :is-selected="selectedCardIds.has(item.card.id)"
+              :selected-card-count="selectedCardIds.size"
+              :class="{
+                'bg-white dark:bg-gray-400 opacity-10 z-51 pointer-events-none':
+                  isSpotlightOn &&
+                  usersWithCards.length > 0 &&
+                  item.card.byxid !== spotlightFor?.byxid,
+                'bg-black dark:bg-black border border-gray-200 z-51':
+                  isSpotlightOn &&
+                  usersWithCards.length > 0 &&
+                  item.card.byxid === spotlightFor?.byxid,
+              }"
+              @updated="onUpdated"
+              @deleted="onDeleted"
+              @liked="onLiked"
+              @pin-toggled="onPinToggled"
+              @select-toggled="onSelectToggled"
+              @group-here="onGroupHere"
+              @category-changed="onCategoryChanged"
+              @invalid-content="onInvalidContent"
+              @avatar-clicked="showSpotlightFor"
+              @discard="notifyForLostMessages({ dueToLock: true })"
+              @comment-added="onCommentAdded"
+              @comment-updated="onCommentUpdated"
+              @comment-deleted="onCommentDeleted"
+              @comment-discard="notifyForLostMessages({ dueToLock: true })"
+              @comment-invalid-content="onCommentInvalidContent"
+              @typing="onTyping"
+              @offline-likes-changed="onOfflineLikesChanged"
+            />
+          </template>
         </Category>
       </div>
     </div>

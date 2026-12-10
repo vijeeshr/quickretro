@@ -52,6 +52,8 @@ Each board has a unique URL that must be shared with guests to participate.
 
 Use the **Share** button in the left sidebar to copy the board URL.
 
+From <Badge type="tip" text="v1.9.4" />, in-person participants can also join by scanning a **QR code**.
+
 ::: tip
 
 You can also share the URL directly from the browser address bar.
@@ -159,6 +161,40 @@ More details in [offline like configuration](configurations#offline-likes).
 ::: info NOTE
 
 Only board owner can update offline likes.
+
+:::
+
+## Group / Merge cards
+
+Available from <Badge type="tip" text="v2.0.0" />
+
+<img
+  src="/grouped_merged_card.png"
+  class="shadow-img"
+  alt="Pin Card"
+  width="250"
+  loading="lazy"
+/>
+
+Organize or merge similar cards into a single group using the below Group / Merge controls. The controls appear at top-left of every card on hover for the board owner.
+
+<img
+  src="/group_merge_controls.png"
+  class="shadow-img"
+  alt="Pin Card"
+  width="200"
+  loading="lazy"
+/>
+
+Users can **still update/delete their individual content within the group**.
+
+A group can be **un-grouped or un-merged back to their individual cards**.
+
+::: info NOTE
+
+Only board owner can group and ungroup cards.
+
+Any comments added to a group are attached to the last added card when the group is undone.
 
 :::
 

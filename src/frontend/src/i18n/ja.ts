@@ -6,6 +6,7 @@ export default {
     start: '開始',
     stop: '停止',
     copy: 'コピー',
+    close: '閉じる',
     board: 'ボード',
     toolTips: {
       darkTheme: 'ダークテーマ',
@@ -54,8 +55,12 @@ export default {
       shortText: 'タイマー',
     },
     share: {
+      title: 'URLを共有',
       toolTip: 'ボードを共有',
       shortText: '共有',
+      qrHelp: '誰でもスキャンしてボードに直接参加できます',
+      qrAltText: 'スキャンしてこのボードに参加',
+      linkCopied: 'ボードのリンクをコピーしました。他のユーザーと共有しましょう！',
     },
     theme: {
       shortText: 'テーマ',
@@ -146,6 +151,17 @@ export default {
     },
     download: {
       jsonTooltip: 'JSONとしてダウンロード',
+    },
+    group: {
+      create: 'ここでカードをグループ化/統合',
+      undo: 'グループ化を元に戻す',
+      popout: 'グループから削除',
+      deleteTitle: 'グループの削除を確認',
+      deleteText:
+        'グループと、その中のすべてのカードおよびコメントが削除されます。削除したデータは復元できません。本当に続行しますか？',
+      groupExceedsSize: 'グループが大きすぎます！メッセージサイズの上限を超えています',
+      select: 'グループ化するカードを選択',
+      deselect: '選択解除',
     },
   },
   transferOwnership: {

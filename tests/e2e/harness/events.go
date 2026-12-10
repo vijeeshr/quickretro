@@ -1,12 +1,12 @@
 package harness
 
-import "encoding/json"
+import "encoding/json/jsontext"
 
 // Event represents the WebSocket event structure
 type Event struct {
-	Type    string          `json:"typ"`
-	Payload json.RawMessage `json:"pyl"`
-	Raw     json.RawMessage `json:"-"`
+	Type    string         `json:"typ"`
+	Payload jsontext.Value `json:"pyl"`
+	Raw     jsontext.Value `json:"-"`
 }
 
 type RegisterEvent struct{}
@@ -17,7 +17,9 @@ type RegisterResponse struct {
 	Users                     []UserDetails     `json:"users"`
 	Messages                  []MessageResponse `json:"messages"`
 	Comments                  []MessageResponse `json:"comments"`
+	Groups                    []GroupResponse   `json:"groups"`
 	Pins                      []string          `json:"pins"`
+	GroupPins                 []string          `json:"groupPins"`
 	BoardCreatedAtUtcSeconds  int64             `json:"boardCreatedAtUtcSeconds"`
 	BoardExpiryTimeUtcSeconds int64             `json:"boardExpiryUtcSeconds"` // Unix Timestamp Seconds
 	TimerExpiresInSeconds     uint16            `json:"timerExpiresInSeconds"` // uint16 since we are restricting timer to max 1 hour (3600 seconds)
@@ -76,9 +78,12 @@ type MessageResponse struct {
 type DeleteMessageEvent struct {
 	MessageId  string   `json:"msgId"`      // MessageId or CommentId
 	CommentIds []string `json:"commentIds"` // Only used when deleting a top-level message i.e. when MessageId represents a message and not a comment.
+	GroupId    string   `json:"groupId,omitempty"`
 }
 type DeleteMessageResponse struct {
-	Id string `json:"id"`
+	Type         string   `json:"typ"`
+	Id           string   `json:"id"`
+	UndoGroupIds []string `json:"undoGroupIds,omitempty"`
 }
 
 type DeleteAllEvent struct{}
@@ -153,13 +158,45 @@ type TypedResponse struct {
 	Xid  string `json:"xid"`
 }
 
-type PinMessageEvent struct {
-	MessageId string `json:"msgId"`
-	Pin       bool   `json:"pin"`
+type PinEvent struct {
+	ItemId string `json:"itemId"`
+	Pin    bool   `json:"pin"`
 }
 
-type PinMessageResponse struct {
+type PinResponse struct {
 	Type string `json:"typ"`
 	Id   string `json:"id"`
 	Pin  bool   `json:"pin"`
+}
+
+type GroupCommand string
+
+const (
+	GroupCmdCreate    GroupCommand = "create"
+	GroupCmdMerge     GroupCommand = "merge"
+	GroupCmdUngroup   GroupCommand = "ungroup"
+	GroupCmdPop       GroupCommand = "pop"
+	GroupCmdCatChange GroupCommand = "catchange"
+	GroupCmdDelete    GroupCommand = "del"
+)
+
+type GroupEvent struct {
+	Cmd          GroupCommand `json:"cmd"`
+	Id           string       `json:"id"`
+	MessageId    string       `json:"msgId,omitempty"`
+	MessageIds   []string     `json:"messageIds,omitempty"`
+	GroupIds     []string     `json:"groupIds,omitempty"`
+	Category     string       `json:"cat,omitempty"`
+	Position     int          `json:"pos,omitempty"`
+	UndoGroupIds []string     `json:"undoGroupIds,omitempty"`
+}
+
+type GroupResponse struct {
+	Type         string       `json:"typ"`
+	Cmd          GroupCommand `json:"cmd,omitempty"`
+	Id           string       `json:"id"`
+	MessageIds   []string     `json:"msgIds"`
+	UndoGroupIds []string     `json:"undoGroupIds"`
+	Category     string       `json:"cat"`
+	Position     int          `json:"pos"`
 }

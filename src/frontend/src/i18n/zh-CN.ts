@@ -6,6 +6,7 @@ export default {
     start: '开始',
     stop: '停止',
     copy: '复制',
+    close: '关闭',
     board: '看板',
     toolTips: {
       darkTheme: '启用深色主题',
@@ -54,8 +55,12 @@ export default {
       shortText: '定时',
     },
     share: {
+      title: '复制并分享链接',
       toolTip: '分享看板',
       shortText: '分享',
+      qrHelp: '任何人都可以扫描直接加入看板',
+      qrAltText: '扫描加入此看板',
+      linkCopied: '看板链接已复制。与他人分享吧！',
     },
     theme: {
       shortText: '主题',
@@ -145,6 +150,16 @@ export default {
     },
     download: {
       jsonTooltip: '下载为 JSON',
+    },
+    group: {
+      create: '在此对卡片进行分组/合并',
+      undo: '撤销分组',
+      popout: '从分组中移除',
+      deleteTitle: '确认删除分组',
+      deleteText: '这将删除整个分组及其中的所有卡片和评论。删除后无法恢复数据。确定要继续吗？',
+      groupExceedsSize: '分组过大！超出消息大小限制',
+      select: '选择要分组/合并的卡片',
+      deselect: '取消选择',
     },
   },
   transferOwnership: {

@@ -6,6 +6,7 @@ export default {
     start: 'Iniciar',
     stop: 'Parar',
     copy: 'Copiar',
+    close: 'Fechar',
     board: 'Quadro',
     toolTips: {
       darkTheme: 'Ativar tema escuro',
@@ -54,8 +55,12 @@ export default {
       shortText: 'Timer',
     },
     share: {
+      title: 'Compartilhe esta URL',
       toolTip: 'Compartilhar quadro',
       shortText: 'Partilhar',
+      qrHelp: 'Qualquer pessoa pode digitalizar para se juntar diretamente ao quadro',
+      qrAltText: 'Digitalize para se juntar a este quadro',
+      linkCopied: 'Link do quadro copiado. Partilhe-o com os outros!',
     },
     theme: {
       shortText: 'Tema',
@@ -146,6 +151,17 @@ export default {
     },
     download: {
       jsonTooltip: 'Descarregar como JSON',
+    },
+    group: {
+      create: 'Agrupar/fundir cartões aqui',
+      undo: 'Anular agrupamento',
+      popout: 'Remover do grupo',
+      deleteTitle: 'Confirmar eliminação do grupo',
+      deleteText:
+        'Isto irá eliminar o grupo e todos os cartões e comentários nele contidos. Os dados não poderão ser recuperados após a eliminação. Tem a certeza de que pretende continuar?',
+      groupExceedsSize: 'Grupo demasiado grande! Excede o limite de tamanho da mensagem',
+      select: 'Selecionar para agrupar',
+      deselect: 'Desmarcar',
     },
   },
   transferOwnership: {

@@ -6,6 +6,7 @@ export default {
     start: 'Démarrer',
     stop: 'Arrêter',
     copy: 'Copier',
+    close: 'Fermer',
     board: 'Tableau',
     toolTips: {
       darkTheme: 'Activer le mode sombre',
@@ -54,8 +55,12 @@ export default {
       shortText: 'Minuteur',
     },
     share: {
+      title: "Copier et partager l'URL",
       toolTip: 'Partager le tableau',
       shortText: 'Partager',
+      qrHelp: 'Tout le monde peut scanner pour rejoindre le tableau directement',
+      qrAltText: 'Scannez pour rejoindre ce tableau',
+      linkCopied: 'Lien du tableau copié. Partagez-le avec les autres !',
     },
     theme: {
       shortText: 'Thème',
@@ -146,6 +151,17 @@ export default {
     },
     download: {
       jsonTooltip: 'Télécharger au format JSON',
+    },
+    group: {
+      create: 'Regrouper/fusionner les cartes ici',
+      undo: 'Annuler le regroupement',
+      popout: 'Retirer du groupe',
+      deleteTitle: 'Confirmer la suppression du groupe',
+      deleteText:
+        'Cela supprimera le groupe ainsi que toutes les cartes et tous les commentaires qu’il contient. Les données ne pourront pas être récupérées après leur suppression. Voulez-vous continuer ?',
+      groupExceedsSize: 'Groupe trop volumineux ! La taille maximale du message est dépassée',
+      select: 'Sélectionner pour regrouper',
+      deselect: 'Désélectionner',
     },
   },
   transferOwnership: {

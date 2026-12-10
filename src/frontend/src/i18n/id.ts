@@ -6,6 +6,7 @@ export default {
     start: 'Mulai',
     stop: 'Hentikan',
     copy: 'Salin',
+    close: 'Tutup',
     board: 'Papan',
     toolTips: {
       darkTheme: 'Aktifkan mode gelap',
@@ -57,8 +58,12 @@ export default {
       shortText: 'Waktu',
     },
     share: {
+      title: 'Salin dan bagikan URL di bawah ini kepada peserta',
       toolTip: 'Bagikan papan dengan orang lain',
       shortText: 'Bagikan',
+      qrHelp: 'Siapa saja dapat memindai untuk bergabung ke papan secara langsung',
+      qrAltText: 'Pindai untuk bergabung ke papan ini',
+      linkCopied: 'Tautan papan berhasil disalin. Bagikan dengan yang lain!',
     },
     theme: {
       shortText: 'Tema',
@@ -149,6 +154,17 @@ export default {
     },
     download: {
       jsonTooltip: 'Unduh sebagai JSON',
+    },
+    group: {
+      create: 'Kelompokkan/gabungkan kartu di sini',
+      undo: 'Batalkan pengelompokan',
+      popout: 'Hapus dari grup',
+      deleteTitle: 'Konfirmasi penghapusan grup',
+      deleteText:
+        'Grup beserta semua kartu dan komentar di dalamnya akan dihapus. Data tidak dapat dipulihkan setelah dihapus. Apakah Anda yakin ingin melanjutkan?',
+      groupExceedsSize: 'Grup terlalu besar! Melebihi batas ukuran pesan',
+      select: 'Pilih untuk mengelompokkan',
+      deselect: 'Batalkan pilihan',
     },
   },
   transferOwnership: {

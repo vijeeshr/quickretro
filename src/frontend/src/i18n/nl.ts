@@ -6,6 +6,7 @@ export default {
     start: 'Start',
     stop: 'Stop',
     copy: 'Kopiëren',
+    close: 'Sluiten',
     board: 'Bord',
     toolTips: {
       darkTheme: 'Donker thema inschakelen',
@@ -54,8 +55,12 @@ export default {
       shortText: 'Timer',
     },
     share: {
+      title: 'Deel deze link',
       toolTip: 'Bord delen',
       shortText: 'Delen',
+      qrHelp: 'Iedereen kan scannen om direct lid te worden van het bord',
+      qrAltText: 'Scan om lid te worden van dit bord',
+      linkCopied: 'Bordlink gekopieerd. Deel deze met anderen!',
     },
     theme: {
       shortText: 'Thema',
@@ -146,6 +151,17 @@ export default {
     },
     download: {
       jsonTooltip: 'Downloaden als JSON',
+    },
+    group: {
+      create: 'Kaarten hier groeperen/samenvoegen',
+      undo: 'Groepering ongedaan maken',
+      popout: 'Uit groep verwijderen',
+      deleteTitle: 'Groepsverwijdering bevestigen',
+      deleteText:
+        'Dit verwijdert de groep en alle kaarten en opmerkingen erin. De gegevens kunnen na verwijdering niet worden hersteld. Weet je zeker dat je wilt doorgaan?',
+      groupExceedsSize: 'Groep te groot! De maximale berichtgrootte is overschreden',
+      select: 'Selecteren om te groeperen',
+      deselect: 'Selectie opheffen',
     },
   },
   transferOwnership: {

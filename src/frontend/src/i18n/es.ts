@@ -6,6 +6,7 @@ export default {
     start: 'Iniciar',
     stop: 'Detener',
     copy: 'Copiar',
+    close: 'Cerrar',
     board: 'Tablero',
     toolTips: {
       darkTheme: 'Activar tema oscuro',
@@ -56,8 +57,12 @@ export default {
       shortText: 'Reloj',
     },
     share: {
+      title: 'Copia y comparte esta URL con participantes',
       toolTip: 'Compartir tablero',
       shortText: 'Compartir',
+      qrHelp: 'Cualquiera puede escanear para unirse al tablero directamente',
+      qrAltText: 'Escanear para unirse a este tablero',
+      linkCopied: '¡Enlace del tablero copiado! Compártelo con otros.',
     },
     theme: {
       shortText: 'Tema',
@@ -148,6 +153,17 @@ export default {
     },
     download: {
       jsonTooltip: 'Descargar como JSON',
+    },
+    group: {
+      create: 'Agrupar/fusionar tarjetas aquí',
+      undo: 'Deshacer agrupación',
+      popout: 'Quitar del grupo',
+      deleteTitle: 'Confirmar eliminación del grupo',
+      deleteText:
+        'Se eliminarán el grupo y todas las tarjetas y comentarios que contiene. Los datos no se podrán recuperar una vez eliminados. ¿Seguro que deseas continuar?',
+      groupExceedsSize: '¡El grupo es demasiado grande! Supera el límite de tamaño del mensaje',
+      select: 'Seleccionar para agrupar',
+      deselect: 'Deseleccionar',
     },
   },
   transferOwnership: {

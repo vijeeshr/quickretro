@@ -6,6 +6,7 @@ export default {
     start: 'Starten',
     stop: 'Stoppen',
     copy: 'Kopieren',
+    close: 'Schließen',
     board: 'Board',
     toolTips: {
       darkTheme: 'Dunkles Design aktivieren',
@@ -54,8 +55,12 @@ export default {
       shortText: 'Timer',
     },
     share: {
+      title: 'URL an Teilnehmer kopieren',
       toolTip: 'Board teilen',
       shortText: 'Teilen',
+      qrHelp: 'Jeder kann scannen, um direkt dem Board beizutreten',
+      qrAltText: 'Scannen, um diesem Board beizutreten',
+      linkCopied: 'Board-Link kopiert. Teile ihn mit anderen!',
     },
     theme: {
       shortText: 'Thema',
@@ -146,6 +151,17 @@ export default {
     },
     download: {
       jsonTooltip: 'Als JSON herunterladen',
+    },
+    group: {
+      create: 'Karten hier gruppieren/zusammenführen',
+      undo: 'Gruppierung rückgängig machen',
+      popout: 'Aus Gruppe entfernen',
+      deleteTitle: 'Gruppenlöschung bestätigen',
+      deleteText:
+        'Dadurch werden die Gruppe sowie alle darin enthaltenen Karten und Kommentare gelöscht. Die Daten können danach nicht wiederhergestellt werden. Möchtest du fortfahren?',
+      groupExceedsSize: 'Gruppe zu groß! Die maximale Nachrichtengröße wurde überschritten',
+      select: 'Zum Gruppieren auswählen',
+      deselect: 'Auswahl aufheben',
     },
   },
   transferOwnership: {

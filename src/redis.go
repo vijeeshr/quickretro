@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	json "encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"os"
@@ -326,6 +326,7 @@ func (c *RedisConnector) BoardExists(boardId string) bool {
 	return true
 }
 
+// Todo: Check is an HMGET wrapper is needed when callers need only specific fields.
 func (c *RedisConnector) GetBoard(boardId string) (*Board, bool) {
 	var b Board
 	key := boardKey(boardId)
@@ -496,31 +497,28 @@ func (c *RedisConnector) EnsureUser(boardId, userId, nickname string) (*User, bo
 }
 
 func (c *RedisConnector) UpdateMessagePin(boardId, msgId string, pin bool) bool {
-	boardPinsKey := boardPinnedMsgsKey(boardId)
+	return c.updatePin(boardPinnedMsgsKey(boardId), msgId, pin, "message", boardId)
+}
 
+func (c *RedisConnector) UpdateGroupPin(boardId, groupId string, pin bool) bool {
+	return c.updatePin(boardPinnedGroupsKey(boardId), groupId, pin, "group", boardId)
+}
+
+func (c *RedisConnector) updatePin(key, id string, pin bool, pinType, boardId string) bool {
 	var err error
-
 	if pin {
 		_, err = c.client.Pipelined(c.ctx, func(pipe redis.Pipeliner) error {
-			pipe.SAdd(c.ctx, boardPinsKey, msgId)
-			pipe.Expire(c.ctx, boardPinsKey, c.timeToLive)
+			pipe.SAdd(c.ctx, key, id)
+			pipe.Expire(c.ctx, key, c.timeToLive)
 			return nil
 		})
 	} else {
-		err = c.client.SRem(c.ctx, boardPinsKey, msgId).Err()
+		err = c.client.SRem(c.ctx, key, id).Err()
 	}
-
 	if err != nil {
-		slog.Error(
-			"Failed updating pin in Redis",
-			"boardId", boardId,
-			"msgId", msgId,
-			"pin", pin,
-			"err", err,
-		)
+		slog.Error("Failed updating pin in Redis", "boardId", boardId, "id", id, "type", pinType, "pin", pin, "err", err)
 		return false
 	}
-
 	return true
 }
 
@@ -847,7 +845,7 @@ func (c *RedisConnector) Like(msgId string, by string, like bool) bool {
 	return true
 }
 
-func (c *RedisConnector) DeleteMessage(group string, msgId string, commentIds []string) bool {
+func (c *RedisConnector) DeleteMessage(group string, msgId string, commentIds []string, groupId string) (bool, []string) {
 	/*
 		DELETE SINGLE MESSAGE
 		---------------------
@@ -858,6 +856,9 @@ func (c *RedisConnector) DeleteMessage(group string, msgId string, commentIds []
 		5. For each associated comment:
 			5.1. Delete HASH msg:{commentId}
 			5.2. Remove commentId from SET board:cmts:{boardId}
+		6. Attempt to check and remove Group with "RemoveMessageFromGroup" -
+			6.1. Remove messageId from SET board:grp:{boardId}:{groupId} [if message is part of a Group i.e groupId is provided]
+			6.2. Remove Group HASH board:grpmeta:{boardId}:{groupId} [if the deleted message makes the Group's current message count to 1 or less]
 	*/
 	key := msgKey(msgId)
 	likesKey := msgLikesKey(msgId)
@@ -885,10 +886,20 @@ func (c *RedisConnector) DeleteMessage(group string, msgId string, commentIds []
 	// Todo: Look into TxPipeline
 	if err != nil {
 		slog.Error("Error deleting data from DeleteMessage", "msgId", msgId, "commentIds", commentIds, "err", err)
-		return false
+		return false, nil
 	}
 
-	return true
+	if groupId == "" {
+		return true, nil
+	}
+	removed, emptied := c.RemoveMessageFromGroup(group, groupId, msgId)
+	if !removed {
+		return false, nil
+	}
+	if emptied {
+		return true, []string{groupId}
+	}
+	return true, nil
 }
 
 func (c *RedisConnector) DeleteComment(group string, commentId string) bool {
@@ -946,6 +957,7 @@ func (c *RedisConnector) DeleteAll(boardId string) bool {
 
 	boardMsgsKey := boardMsgsKey(boardId)
 	boardPinsKey := boardPinnedMsgsKey(boardId)
+	boardGroupPinsKey := boardPinnedGroupsKey(boardId)
 	boardCommsKey := boardCmtsKey(boardId)
 	boardUsersKey := boardUsersPresenceKey(boardId)
 	boardAllUsersKey := boardAllUsersKey(boardId)
@@ -960,6 +972,7 @@ func (c *RedisConnector) DeleteAll(boardId string) bool {
 	cmtsCmd := readPipe.SMembers(ctx, boardCommsKey)
 	usrsCmd := readPipe.SMembers(ctx, boardAllUsersKey)
 	colsCmd := readPipe.SMembers(ctx, boardColsKey)
+	groupsCmd := readPipe.SMembers(ctx, boardGroupsKey(boardId))
 
 	if _, err := readPipe.Exec(ctx); err != nil {
 		slog.Error("Redis SMEMBERS pipeline failed in DeleteAll", "boardId", boardId, "err", err)
@@ -970,6 +983,7 @@ func (c *RedisConnector) DeleteAll(boardId string) bool {
 	commentIds := cmtsCmd.Val()
 	userIds := usrsCmd.Val()
 	colIds := colsCmd.Val()
+	groupIds := groupsCmd.Val()
 
 	// Pipeline Deletes (write phase)
 	_, err := c.client.Pipelined(ctx, func(pipe redis.Pipeliner) error {
@@ -981,7 +995,7 @@ func (c *RedisConnector) DeleteAll(boardId string) bool {
 			pipe.Del(ctx, likesKey, msgKey)
 		}
 		pipe.Del(ctx, boardMsgsKey)
-		pipe.Del(ctx, boardPinsKey)
+		pipe.Del(ctx, boardPinsKey, boardGroupPinsKey)
 
 		// Delete comments
 		for _, cid := range commentIds {
@@ -1005,6 +1019,12 @@ func (c *RedisConnector) DeleteAll(boardId string) bool {
 			pipe.Del(ctx, colKey)
 		}
 		pipe.Del(ctx, boardColsKey)
+
+		// Delete groups and their placement metadata.
+		for _, groupId := range groupIds {
+			pipe.Del(ctx, boardGroupKey(boardId, groupId), boardGroupMetaKey(boardId, groupId))
+		}
+		pipe.Del(ctx, boardGroupsKey(boardId))
 
 		// Delete board hash
 		pipe.Del(ctx, boardKey)
@@ -1048,6 +1068,7 @@ type BoardAggregatedData struct {
 	Users            []*User
 	ActiveUserIds    map[string]struct{}
 	PinnedMessageIds []string
+	PinnedGroupIds   []string
 	Messages         []*Message
 	Comments         []*Message
 }
@@ -1061,6 +1082,7 @@ func (c *RedisConnector) GetBoardAggregatedData(boardId string) (*BoardAggregate
 	activeUserIdsCmd := pipe.SMembers(c.ctx, boardUsersPresenceKey(boardId))
 	msgIdsCmd := pipe.SMembers(c.ctx, boardMsgsKey(boardId))
 	pinnedMsgIdsCmd := pipe.SMembers(c.ctx, boardPinnedMsgsKey(boardId))
+	pinnedGroupIdsCmd := pipe.SMembers(c.ctx, boardPinnedGroupsKey(boardId))
 	cmtIdsCmd := pipe.SMembers(c.ctx, boardCmtsKey(boardId))
 
 	if _, err := pipe.Exec(c.ctx); err != nil {
@@ -1082,6 +1104,7 @@ func (c *RedisConnector) GetBoardAggregatedData(boardId string) (*BoardAggregate
 	activeUserIds := activeUserIdsCmd.Val()
 	msgIds := msgIdsCmd.Val()
 	pinnedMsgIds := pinnedMsgIdsCmd.Val()
+	pinnedGroupIds := pinnedGroupIdsCmd.Val()
 	cmtIds := cmtIdsCmd.Val()
 
 	// Build active user lookup set
@@ -1126,6 +1149,7 @@ func (c *RedisConnector) GetBoardAggregatedData(boardId string) (*BoardAggregate
 		Messages:         make([]*Message, 0, len(msgIds)),
 		Comments:         make([]*Message, 0, len(cmtIds)),
 		PinnedMessageIds: pinnedMsgIds,
+		PinnedGroupIds:   pinnedGroupIds,
 	}
 
 	for _, cmd := range colCmds {
