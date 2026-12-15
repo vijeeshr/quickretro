@@ -733,18 +733,80 @@ const onSelectToggled = (cardIds: string | string[], isSelected: boolean) => {
 
 type GroupHereTarget = string | { groupId: string; messageIds: string[] }
 
-const onGroupHere = (target: GroupHereTarget) => {
-  if (!isOwner.value || isLocked.value) return
+type DragItem =
+  | { kind: 'card'; id: string; messageIds: string[]; cat: string }
+  | { kind: 'group'; id: string; messageIds: string[]; cat: string }
+
+const draggingItem = ref<DragItem | null>(null)
+const dragTargetKey = ref<string | null>(null)
+const dragTargetColumnId = ref<string | null>(null)
+
+const clearDragState = () => {
+  draggingItem.value = null
+  dragTargetKey.value = null
+  dragTargetColumnId.value = null
+}
+
+const onItemDragStarted = (item: DragItem) => {
+  if (isLocked.value) return
+  draggingItem.value = item
+  dragTargetKey.value = null
+  dragTargetColumnId.value = null
+}
+
+const onItemDragEntered = (key: string) => {
+  if (!draggingItem.value) return
+  dragTargetKey.value = key
+}
+
+const onItemDragLeft = (key: string) => {
+  if (dragTargetKey.value === key) {
+    dragTargetKey.value = null
+  }
+}
+
+const onColumnDragEntered = (columnId: string) => {
+  if (!draggingItem.value) return
+  dragTargetColumnId.value = columnId
+}
+
+const onColumnDragLeft = (columnId: string) => {
+  if (dragTargetColumnId.value === columnId) {
+    dragTargetColumnId.value = null
+  }
+}
+
+const onColumnDropped = (columnId: string) => {
+  const source = draggingItem.value
+  clearDragState()
+  if (!source || isLocked.value || source.cat === columnId) return
+
+  if (source.kind === 'card') {
+    onCategoryChanged({
+      msgId: source.id,
+      newCategoryId: columnId,
+      oldCategoryId: source.cat,
+    })
+  } else {
+    onGroupCategoryChanged({
+      groupId: source.id,
+      newCategoryId: columnId,
+    })
+  }
+}
+
+const groupMessagesWithTarget = (target: GroupHereTarget, sourceMessageIds: string[]) => {
+  if (!isOwner.value || isLocked.value) return false
 
   const isExistingGroup = typeof target !== 'string'
   const targetMessageIds = typeof target === 'string' ? [target] : target.messageIds
   const anchor = cards.value.find(card => card.id === targetMessageIds[0])
-  if (!anchor) return
+  if (!anchor) return false
 
-  const messageIds = [...targetMessageIds, ...selectedCardIds.value].filter(
+  const messageIds = [...targetMessageIds, ...sourceMessageIds].filter(
     (id, index, ids) => ids.indexOf(id) === index && cards.value.some(card => card.id === id)
   )
-  if (messageIds.length < 2) return
+  if (messageIds.length < 2) return false
 
   const affectedGroupIds = groups.value
     .filter(group => group.msgIds.some(messageId => messageIds.includes(messageId)))
@@ -759,7 +821,7 @@ const onGroupHere = (target: GroupHereTarget) => {
     }
     if (exceedsEventRequestMaxSize<GroupEvent>('grp', payload)) {
       toast.error(t('dashboard.group.groupExceedsSize'))
-      return
+      return false
     }
     dispatchEvent<GroupEvent>('grp', payload)
   } else {
@@ -776,11 +838,37 @@ const onGroupHere = (target: GroupHereTarget) => {
     }
     if (exceedsEventRequestMaxSize<GroupEvent>('grp', payload)) {
       toast.error(t('dashboard.group.groupExceedsSize'))
-      return
+      return false
     }
     dispatchEvent<GroupEvent>('grp', payload)
   }
-  selectedCardIds.value.clear()
+  return true
+}
+
+const onGroupHere = (target: GroupHereTarget) => {
+  if (groupMessagesWithTarget(target, [...selectedCardIds.value])) {
+    selectedCardIds.value.clear()
+  }
+}
+
+const onItemDropped = (target: GroupHereTarget) => {
+  const source = draggingItem.value
+  clearDragState()
+  if (!source) return
+
+  const isSameCard = typeof target === 'string' && source.kind === 'card' && source.id === target
+  const isSameGroup =
+    typeof target !== 'string' && source.kind === 'group' && source.id === target.groupId
+  if (isSameCard || isSameGroup) return
+
+  const includesSelected = source.messageIds.some(id => selectedCardIds.value.has(id))
+  const sourceMessageIds = includesSelected
+    ? [...source.messageIds, ...selectedCardIds.value]
+    : source.messageIds
+
+  if (groupMessagesWithTarget(target, sourceMessageIds) && includesSelected) {
+    selectedCardIds.value.clear()
+  }
 }
 
 const onUngroup = (groupId: string) => {
@@ -3398,9 +3486,18 @@ onUnmounted(() => {
           :anonymous-button-highlight="newAnonymousCardCategory == column.id"
           :editable="isOwner"
           :locked="isLocked"
+          :is-drop-target="
+            dragTargetColumnId === column.id &&
+            dragTargetKey === null &&
+            draggingItem !== null &&
+            draggingItem.cat !== column.id
+          "
           @add-card="add(column.id, false)"
           @add-anonymous-card="add(column.id, true)"
           @category-click="openColumnEditDialog"
+          @drag-entered="onColumnDragEntered(column.id)"
+          @drag-left="onColumnDragLeft(column.id)"
+          @dropped="onColumnDropped(column.id)"
         >
           <NewCard
             v-if="newCardCategory == column.id"
@@ -3434,6 +3531,12 @@ onUnmounted(() => {
               :is-pinned="pinnedGroupIds.has(item.group.id)"
               :is-selected="item.messages.every(card => selectedCardIds.has(card.id))"
               :selected-card-count="selectedCardIds.size"
+              :is-dragging="draggingItem?.kind === 'group' && draggingItem.id === item.group.id"
+              :is-drop-target="
+                dragTargetKey === item.key &&
+                draggingItem !== null &&
+                !(draggingItem.kind === 'group' && draggingItem.id === item.group.id)
+              "
               :class="{
                 'bg-white dark:bg-gray-400 opacity-10 z-51 pointer-events-none':
                   isSpotlightOn &&
@@ -3450,6 +3553,11 @@ onUnmounted(() => {
               @pin-toggled="onPinToggled"
               @select-toggled="onSelectToggled"
               @group-here="onGroupHere"
+              @drag-started="onItemDragStarted"
+              @drag-entered="onItemDragEntered(item.key)"
+              @drag-left="onItemDragLeft(item.key)"
+              @dropped="onItemDropped"
+              @drag-ended="clearDragState"
               @ungroup="onUngroup"
               @popout="onPopoutGroup"
               @liked="onLiked"
@@ -3473,6 +3581,12 @@ onUnmounted(() => {
               :is-pinned="pinnedMessageIds.has(item.card.id)"
               :is-selected="selectedCardIds.has(item.card.id)"
               :selected-card-count="selectedCardIds.size"
+              :is-dragging="draggingItem?.kind === 'card' && draggingItem.id === item.card.id"
+              :is-drop-target="
+                dragTargetKey === item.key &&
+                draggingItem !== null &&
+                !(draggingItem.kind === 'card' && draggingItem.id === item.card.id)
+              "
               :class="{
                 'bg-white dark:bg-gray-400 opacity-10 z-51 pointer-events-none':
                   isSpotlightOn &&
@@ -3489,6 +3603,11 @@ onUnmounted(() => {
               @pin-toggled="onPinToggled"
               @select-toggled="onSelectToggled"
               @group-here="onGroupHere"
+              @drag-started="onItemDragStarted"
+              @drag-entered="onItemDragEntered(item.key)"
+              @drag-left="onItemDragLeft(item.key)"
+              @dropped="onItemDropped"
+              @drag-ended="clearDragState"
               @category-changed="onCategoryChanged"
               @invalid-content="onInvalidContent"
               @avatar-clicked="showSpotlightFor"

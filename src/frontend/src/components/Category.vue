@@ -12,6 +12,7 @@ interface Props {
   anonymousButtonHighlight?: boolean
   editable: boolean
   locked: boolean
+  isDropTarget?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -20,9 +21,17 @@ const props = withDefaults(defineProps<Props>(), {
   width: 'w-1/3',
   buttonHighlight: false,
   anonymousButtonHighlight: false,
+  isDropTarget: false,
 })
 
-const emit = defineEmits(['addCard', 'addAnonymousCard', 'categoryClick'])
+const emit = defineEmits([
+  'addCard',
+  'addAnonymousCard',
+  'categoryClick',
+  'dragEntered',
+  'dragLeft',
+  'dropped',
+])
 
 const { t } = useI18n()
 
@@ -37,6 +46,39 @@ const onCategoryClick = () => {
   }
 }
 
+const onDragEnter = (event: DragEvent) => {
+  if (props.locked) return
+  event.preventDefault()
+  emit('dragEntered')
+}
+
+const onDragOver = (event: DragEvent) => {
+  if (props.locked) return
+  event.preventDefault()
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = 'move'
+  }
+  if (!props.isDropTarget) {
+    emit('dragEntered')
+  }
+}
+
+const onDragLeave = (event: DragEvent) => {
+  if (props.locked) return
+  const currentTarget = event.currentTarget as HTMLElement | null
+  const relatedTarget = event.relatedTarget as Node | null
+  if (currentTarget && relatedTarget && currentTarget.contains(relatedTarget)) {
+    return
+  }
+  emit('dragLeft')
+}
+
+const onDrop = (event: DragEvent) => {
+  if (props.locked) return
+  event.preventDefault()
+  emit('dropped')
+}
+
 // const emit = defineEmits(['inFocus'])
 // function buttonClick() {
 //     emit('inFocus')
@@ -44,7 +86,19 @@ const onCategoryClick = () => {
 </script>
 
 <template>
-  <div class="p-2" :class="[`w-full md:px-6 md:pb-6 md:pt-2 md:${width} min-w-0`]">
+  <div
+    class="p-2 rounded-xl transition-colors duration-150"
+    :class="[
+      `w-full md:px-6 md:pb-6 md:pt-2 md:${width} min-w-0`,
+      props.isDropTarget
+        ? 'bg-sky-50/70 dark:bg-sky-950/25 ring-2 ring-inset ring-sky-400/70 dark:ring-sky-500/70'
+        : '',
+    ]"
+    @dragenter="onDragEnter"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+  >
     <div
       class="grid grid-cols-2 gap-1 mb-2 min-w-0 md:sticky md:z-51 md:bg-gray-100 md:dark:bg-gray-900 md:pb-1"
       :class="props.locked ? 'md:top-10' : 'md:top-0'"

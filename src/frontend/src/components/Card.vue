@@ -21,6 +21,7 @@ import NewComment from './NewComment.vue'
 import Comment from './Comment.vue'
 import { useContentEditableLimiter } from '../composables/useContentEditableLimiter'
 import { useTypingTrigger } from '../composables/useTypingTrigger'
+import { useCardDragDrop } from '../composables/useCardDragDrop'
 import { OFFLINE_LIKES_MAX_COUNT } from '../utils/appConfig'
 
 // "currentUserNickname", "card.cat" only used to calculate message size in bytes. "category" already passed with "card.cat".
@@ -38,6 +39,8 @@ interface Props {
   isPinned: boolean
   isSelected?: boolean
   selectedCardCount?: number
+  isDragging?: boolean
+  isDropTarget?: boolean
 }
 const props = defineProps<Props>()
 const emit = defineEmits([
@@ -58,6 +61,11 @@ const emit = defineEmits([
   'pinToggled',
   'selectToggled',
   'groupHere',
+  'dragStarted',
+  'dragEntered',
+  'dragLeft',
+  'dropped',
+  'dragEnded',
 ])
 
 const { t } = useI18n()
@@ -344,19 +352,90 @@ const onKeyDown = (event: KeyboardEvent) => {
     triggerTyping(event)
   }
 }
+
+const {
+  canDrag,
+  isDragArmed,
+  armDrag,
+  disarmDrag,
+  onDragStart,
+  onDragEnter,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragEnd,
+} = useCardDragDrop({
+  canDrag: () => (props.canManage || props.card.mine) && !props.locked,
+  canDrop: () => props.canManage && !props.locked,
+  isDropTarget: () => Boolean(props.isDropTarget),
+  onDragStart: () =>
+    emit('dragStarted', {
+      kind: 'card',
+      id: props.card.id,
+      messageIds: [props.card.id],
+      cat: props.card.cat,
+    }),
+  onDragEnter: () => emit('dragEntered'),
+  onDragLeave: () => emit('dragLeft'),
+  onDrop: () => emit('dropped', props.card.id),
+  onDragEnd: () => emit('dragEnded'),
+})
 </script>
 
 <template>
   <div
-    class="group relative bg-white dark:bg-gray-700 rounded-lg p-3 mb-2 shadow-xl border"
-    :class="
+    class="group relative bg-white dark:bg-gray-700 rounded-lg p-3 mb-2.5 shadow-xl border transition-all duration-150"
+    :class="[
       editing && card.mine
         ? card.anon
           ? 'border-purple-400 dark:border-white'
           : 'border-sky-400 dark:border-white'
-        : 'border-transparent'
-    "
+        : 'border-transparent',
+      props.isDragging ? 'opacity-45 scale-[0.98]' : '',
+      props.isDropTarget
+        ? 'ring-2 ring-sky-400 dark:ring-sky-500 bg-sky-50/70 dark:bg-sky-950/30 scale-[1.01]'
+        : '',
+    ]"
+    :draggable="canDrag && isDragArmed"
+    @dragstart="onDragStart"
+    @dragenter="onDragEnter"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+    @dragend="onDragEnd"
   >
+    <!-- Top-center draggable hook -->
+    <div
+      v-if="canDrag"
+      class="group/draghook absolute -top-2.25 left-1/2 -translate-x-1/2 z-10 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-full shadow-md px-1.5 py-0.5 flex items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-150 select-none hover:text-gray-600 dark:hover:text-gray-200"
+      :class="
+        props.isDragging
+          ? 'opacity-100 border-sky-400 dark:border-sky-500 text-sky-500 dark:text-sky-400'
+          : 'opacity-70 md:opacity-45 md:group-hover:opacity-100 text-gray-400 dark:text-gray-400'
+      "
+      role="button"
+      tabindex="0"
+      @mousedown.stop="armDrag"
+      @mouseup="disarmDrag"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 10"
+        fill="currentColor"
+        class="w-5 h-2.5"
+      >
+        <circle cx="3.5" cy="3" r="1.1" />
+        <circle cx="8" cy="3" r="1.1" />
+        <circle cx="12.5" cy="3" r="1.1" />
+        <circle cx="17" cy="3" r="1.1" />
+        <circle cx="21.5" cy="3" r="1.1" />
+        <circle cx="3.5" cy="7" r="1.1" />
+        <circle cx="8" cy="7" r="1.1" />
+        <circle cx="12.5" cy="7" r="1.1" />
+        <circle cx="17" cy="7" r="1.1" />
+        <circle cx="21.5" cy="7" r="1.1" />
+      </svg>
+    </div>
     <!-- Select / Group Icon Section (Straddling the top-left border) -->
     <div
       class="absolute -top-2 -left-2 z-10 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-full shadow-md flex flex-col items-center p-0.5"
