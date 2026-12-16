@@ -45,6 +45,7 @@ export default {
     columns: '列',
   },
   dashboard: {
+    commentAnonymously: '匿名评论',
     timer: {
       oneMinuteLeft: '剩余一分钟',
       timeCompleted: '时间到！',

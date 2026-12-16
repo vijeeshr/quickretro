@@ -45,6 +45,7 @@ export default {
     columns: 'Колонки',
   },
   dashboard: {
+    commentAnonymously: 'Комментировать анонимно',
     timer: {
       oneMinuteLeft: 'Осталась минута',
       timeCompleted: 'Время вышло!',

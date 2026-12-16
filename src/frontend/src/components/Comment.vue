@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { MessageResponse } from '../models/Requests'
 import { logMessage } from '../utils'
 import { DraftMessage } from '../models/DraftMessage'
@@ -18,6 +19,8 @@ interface Props {
 }
 const props = defineProps<Props>()
 const emit = defineEmits(['updated', 'deleted', 'invalidContent', 'discard', 'typing'])
+
+const { t } = useI18n()
 
 const editing = ref(false)
 
@@ -113,8 +116,10 @@ const remove = () => {
 const { triggerTyping } = useTypingTrigger(emit)
 
 const onKeyDown = (event: KeyboardEvent) => {
-  // Trigger the throttled typing event
-  triggerTyping(event)
+  // Trigger the throttled typing event only for non-anonymous comments
+  if (!props.comment.anon) {
+    triggerTyping(event)
+  }
 }
 </script>
 
@@ -123,8 +128,10 @@ const onKeyDown = (event: KeyboardEvent) => {
     class="bg-gray-50 dark:bg-gray-600 p-2 rounded-xl text-sm border"
     :class="editing && comment.mine ? 'border-sky-400 dark:border-white' : 'border-transparent'"
   >
-    <div class="font-semibold wrap-break-word text-gray-700 dark:text-white">
-      {{ comment.nickname }}
+    <div
+      class="font-semibold wrap-break-word text-gray-700 dark:text-white flex items-center gap-1"
+    >
+      <span>{{ comment.anon ? t('common.anonymous') : comment.nickname }}</span>
     </div>
     <article
       class="text-gray-600 dark:text-white min-h-4 wrap-break-word focus:outline-hidden"

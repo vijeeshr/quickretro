@@ -482,6 +482,65 @@ func TestAnonymousMessaging(t *testing.T) {
 		require.Empty(t, got.ByNickname)
 		require.True(t, got.Anonymous)
 		require.Equal(t, updatedContent, got.Content)
+
+		userA.FlushEvents()
+	})
+
+	t.Run("New anonymous comment is sent and received", func(t *testing.T) {
+		cmtId := fmt.Sprintf("cmt-anon-%d-%s", time.Now().UnixNano(), userB.Id)
+		content := "Anonymous comment"
+
+		// Even if a client sends a nickname with anon=true, backend must clear ByXid and ByNickname
+		require.NoError(t, userB.SendAnonymousComment(cmtId, content, category, msgId, userB.Nickname, true))
+
+		var got harness.MessageResponse
+		userA.MustWaitForEvent(t, "msg", &got)
+		require.Equal(t, cmtId, got.Id)
+		require.Equal(t, msgId, got.ParentId)
+		require.Empty(t, got.ByXid)
+		require.Empty(t, got.ByNickname)
+		require.True(t, got.Anonymous)
+		require.Equal(t, content, got.Content)
+
+		userB.FlushEvents()
+
+		t.Run("Existing anonymous comment must NOT be made non-anonymous later", func(t *testing.T) {
+			updatedContent := "Still anonymous comment"
+			require.NoError(t, userB.SendAnonymousComment(cmtId, updatedContent, category, msgId, userB.Nickname, false))
+
+			var got harness.MessageResponse
+			userA.MustWaitForEvent(t, "msg", &got)
+			require.Empty(t, got.ByXid)
+			require.Empty(t, got.ByNickname)
+			require.True(t, got.Anonymous)
+			require.Equal(t, updatedContent, got.Content)
+
+			userB.FlushEvents()
+		})
+	})
+
+	t.Run("Existing non-anonymous comment must NOT be made anonymous later", func(t *testing.T) {
+		cmtId := fmt.Sprintf("cmt-reg-%d-%s", time.Now().UnixNano(), userB.Id)
+		content := "Regular comment"
+		require.NoError(t, userB.SendComment(cmtId, content, category, msgId))
+
+		var got harness.MessageResponse
+		userA.MustWaitForEvent(t, "msg", &got)
+		require.False(t, got.Anonymous)
+		require.Equal(t, userB.Nickname, got.ByNickname)
+		require.NotEmpty(t, got.ByXid)
+		userB.FlushEvents()
+
+		updatedContent := "Trying to hide regular comment"
+		require.NoError(t, userB.SendAnonymousComment(cmtId, updatedContent, category, msgId, "", true))
+
+		userA.MustWaitForEvent(t, "msg", &got)
+		require.False(t, got.Anonymous)
+		require.Equal(t, userB.Nickname, got.ByNickname)
+		require.NotEmpty(t, got.ByXid)
+		require.Equal(t, updatedContent, got.Content)
+
+		userB.FlushEvents()
 	})
 }
 

@@ -45,6 +45,7 @@ export default {
     columns: 'Spalten',
   },
   dashboard: {
+    commentAnonymously: 'Anonym kommentieren',
     timer: {
       oneMinuteLeft: 'Noch eine Minute',
       timeCompleted: 'Zeit abgelaufen!',

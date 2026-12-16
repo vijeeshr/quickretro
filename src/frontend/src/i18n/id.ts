@@ -46,6 +46,7 @@ export default {
     columns: 'Kolom',
   },
   dashboard: {
+    commentAnonymously: 'Beri komentar secara anonim',
     timer: {
       oneMinuteLeft: 'Satu menit tersisa untuk hitung mundur',
       timeCompleted: 'Hei! Waktu Anda telah habis',

@@ -45,6 +45,7 @@ export default {
     columns: '열',
   },
   dashboard: {
+    commentAnonymously: '익명으로 댓글 달기',
     timer: {
       oneMinuteLeft: '1분 남음',
       timeCompleted: '시간 종료!',

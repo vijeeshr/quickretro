@@ -154,6 +154,18 @@ func (u *TestUser) SendComment(id, content, category, ParentMessageId string) er
 	return u.SendEvent("msg", msg)
 }
 
+func (u *TestUser) SendAnonymousComment(id, content, category, ParentMessageId, nickname string, anonymous bool) error {
+	msg := MessageEvent{
+		Id:         id,
+		ByNickname: nickname,
+		Content:    content,
+		Category:   category,
+		ParentId:   ParentMessageId,
+		Anonymous:  anonymous,
+	}
+	return u.SendEvent("msg", msg)
+}
+
 // Delete message with no comments
 func (u *TestUser) DeleteMessage(msgId string) error {
 	return u.deleteMessage(msgId, nil)

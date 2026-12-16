@@ -45,6 +45,7 @@ export default {
     columns: '列',
   },
   dashboard: {
+    commentAnonymously: '匿名でコメント',
     timer: {
       oneMinuteLeft: '残り1分',
       timeCompleted: '時間切れです！',

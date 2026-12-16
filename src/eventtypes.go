@@ -400,6 +400,9 @@ func handleNewMessageOrComment(msg *Message, h *Hub) bool {
 	}
 	// Ensure category is same as that of parent
 	msg.Category = parent.Category
+	if msg.Anonymous {
+		msg.ByXid, msg.ByNickname = "", ""
+	}
 
 	return h.redis.Save(msg, AsNewComment)
 }

@@ -45,6 +45,7 @@ export default {
     columns: 'Colonnes',
   },
   dashboard: {
+    commentAnonymously: 'Commenter anonymement',
     timer: {
       oneMinuteLeft: 'Une minute restante',
       timeCompleted: 'Temps écoulé !',

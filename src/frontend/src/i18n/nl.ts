@@ -45,6 +45,7 @@ export default {
     columns: 'Kolommen',
   },
   dashboard: {
+    commentAnonymously: 'Anoniem reageren',
     timer: {
       oneMinuteLeft: 'Nog 1 minuut',
       timeCompleted: 'Tijd is om!',

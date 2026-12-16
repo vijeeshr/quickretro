@@ -46,6 +46,7 @@ export default {
     columns: 'Cột',
   },
   dashboard: {
+    commentAnonymously: 'Bình luận ẩn danh',
     timer: {
       oneMinuteLeft: 'Còn 1 phút nữa',
       timeCompleted: 'Hết giờ rồi!',

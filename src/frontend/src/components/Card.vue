@@ -41,6 +41,7 @@ interface Props {
   selectedCardCount?: number
   isDragging?: boolean
   isDropTarget?: boolean
+  anonymousComment?: boolean
 }
 const props = defineProps<Props>()
 const emit = defineEmits([
@@ -56,6 +57,7 @@ const emit = defineEmits([
   'comment-deleted',
   'comment-discard',
   'comment-invalidContent',
+  'toggle-anonymous-comment',
   'typing',
   'offlineLikesChanged',
   'pinToggled',
@@ -915,9 +917,11 @@ const {
         :category="props.card.cat"
         :locked="locked"
         :nickname="props.currentUserNickname"
+        :anonymous="props.anonymousComment"
         @added="emit('comment-added', $event)"
         @invalid-content="emit('comment-invalidContent', $event)"
         @typing="emit('typing')"
+        @toggle-anonymous="emit('toggle-anonymous-comment')"
       ></NewComment>
 
       <template v-if="comments?.length">

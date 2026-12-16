@@ -448,6 +448,13 @@ const toggleOfflineLikesPanel = () => {
   sessionStorage.setItem('offlineLikesPanel', showOfflineLikesPanel.value.toString())
 }
 
+const cachedAnonymousComment = sessionStorage.getItem('anonymousComment')
+const anonymousComment = ref<boolean>(cachedAnonymousComment === 'true')
+const toggleAnonymousComment = () => {
+  anonymousComment.value = !anonymousComment.value
+  sessionStorage.setItem('anonymousComment', anonymousComment.value.toString())
+}
+
 const onOfflineLikesChanged = (msgId: string, newValue: number) => {
   if (isOwner.value) {
     dispatchEvent<LikeMessageEvent>('like', { msgId, like: false, offline_likes: newValue })
@@ -624,9 +631,10 @@ const onAdded = (card: DraftMessage) => {
 const onCommentAdded = (comment: DraftMessage) => {
   logMessage('newcontent received:', comment)
   // Todo: clear the comment field..maybe in the Card component?
+  const nicknameToSend = comment.anon === true ? '' : nickname
   dispatchEvent<SaveMessageEvent>('msg', {
     id: comment.id,
-    nickname: nickname,
+    nickname: nicknameToSend,
     msg: comment.msg,
     cat: comment.cat,
     anon: comment.anon,
@@ -679,12 +687,13 @@ const onUpdated = (card: DraftMessage) => {
 
 const onCommentUpdated = (comment: DraftMessage) => {
   logMessage('Updated content received:', comment)
+  const nicknameToSend = comment.anon === true ? '' : nickname
   dispatchEvent<SaveMessageEvent>('msg', {
     id: comment.id,
-    nickname: nickname,
+    nickname: nicknameToSend,
     msg: comment.msg,
     cat: comment.cat,
-    anon: false,
+    anon: comment.anon,
     pid: comment.pid,
   })
 }
@@ -3528,6 +3537,7 @@ onUnmounted(() => {
               :categories="columns"
               :locked="isLocked"
               :show-offline-likes-panel="false"
+              :anonymous-comment="anonymousComment"
               :is-pinned="pinnedGroupIds.has(item.group.id)"
               :is-selected="item.messages.every(card => selectedCardIds.has(card.id))"
               :selected-card-count="selectedCardIds.size"
@@ -3567,6 +3577,7 @@ onUnmounted(() => {
               @comment-added="onCommentAdded"
               @comment-updated="onCommentUpdated"
               @comment-deleted="onCommentDeleted"
+              @toggle-anonymous-comment="toggleAnonymousComment"
             />
             <Card
               v-else
@@ -3578,6 +3589,7 @@ onUnmounted(() => {
               :categories="columns"
               :locked="isLocked"
               :show-offline-likes-panel="showOfflineLikesPanel"
+              :anonymous-comment="anonymousComment"
               :is-pinned="pinnedMessageIds.has(item.card.id)"
               :is-selected="selectedCardIds.has(item.card.id)"
               :selected-card-count="selectedCardIds.size"
@@ -3617,6 +3629,7 @@ onUnmounted(() => {
               @comment-deleted="onCommentDeleted"
               @comment-discard="notifyForLostMessages({ dueToLock: true })"
               @comment-invalid-content="onCommentInvalidContent"
+              @toggle-anonymous-comment="toggleAnonymousComment"
               @typing="onTyping"
               @offline-likes-changed="onOfflineLikesChanged"
             />
