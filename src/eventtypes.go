@@ -137,19 +137,11 @@ func (p *RegisterEvent) Broadcast(e *Event, m *Message, h *Hub) {
 		if client.id == e.By {
 			regResponse.IsBoardOwner = client.id == board.Owner
 			regResponse.IsBoardCreator = client.id == board.Creator
-			select {
-			case client.send <- regResponse:
-			default:
-				client.hub.unregister <- client
-			}
+			h.sendToClient(client, regResponse)
 			continue
 		}
 
-		select {
-		case client.send <- joinResp:
-		default:
-			client.hub.unregister <- client
-		}
+		h.sendToClient(client, joinResp)
 	}
 
 	// for client := range clients {
@@ -161,11 +153,7 @@ func (p *RegisterEvent) Broadcast(e *Event, m *Message, h *Hub) {
 	// 		payload = joinResp
 	// 	}
 
-	// 	select {
-	// 	case client.send <- payload:
-	// 	default:
-	// 		client.hub.unregister <- client
-	// 	}
+	// 	h.sendToClient(client, payload)
 	// }
 }
 
@@ -210,11 +198,7 @@ func (p *UserClosingEvent) Broadcast(_ *Event, m *Message, h *Hub) {
 	for client := range clients {
 		// skip sending to the client that is closing
 		if client.id != p.By {
-			select {
-			case client.send <- response:
-			default:
-				client.hub.unregister <- client
-			}
+			h.sendToClient(client, response)
 		}
 	}
 }
@@ -309,11 +293,7 @@ func (p *SettingsEvent) Broadcast(e *Event, m *Message, h *Hub) {
 
 	clients := h.clients[e.Group]
 	for client := range clients {
-		select {
-		case client.send <- response:
-		default:
-			client.hub.unregister <- client
-		}
+		h.sendToClient(client, response)
 	}
 }
 
@@ -441,11 +421,12 @@ func (p *MessageEvent) Broadcast(e *Event, m *Message, h *Hub) {
 		res.Mine = client.id == m.By
 		res.Liked = likedList[i]
 
-		select {
-		case client.send <- res: // Todo: check implications of sending &res to channel and benchmark
-		default:
-			client.hub.unregister <- client
-		}
+		// select {
+		// case client.send <- res:
+		// default:
+		// 	h.unregisterClient(client)
+		// }
+		h.sendToClient(client, res) // Todo: check implications of sending &res to channel and benchmark
 	}
 }
 
@@ -529,11 +510,12 @@ func (p *LikeMessageEvent) Broadcast(e *Event, m *Message, h *Hub) {
 		resp := base
 		resp.Liked = likedList[i]
 
-		select {
-		case client.send <- resp: // Todo: check implications of sending &res to channel and benchmark
-		default:
-			client.hub.unregister <- client
-		}
+		// select {
+		// case client.send <- resp: // Todo: check implications of sending &res to channel and benchmark
+		// default:
+		// 	h.unregisterClient(client)
+		// }
+		h.sendToClient(client, resp)
 	}
 }
 
@@ -601,11 +583,7 @@ func (p *PinEvent) Broadcast(e *Event, _ *Message, h *Hub) {
 
 	clients := h.clients[e.Group]
 	for client := range clients {
-		select {
-		case client.send <- response:
-		default:
-			client.hub.unregister <- client
-		}
+		h.sendToClient(client, response)
 	}
 }
 
@@ -675,11 +653,12 @@ func (p *DeleteMessageEvent) Broadcast(e *Event, m *Message, h *Hub) {
 
 	clients := h.clients[m.Group]
 	for client := range clients {
-		select {
-		case client.send <- response:
-		default:
-			client.hub.unregister <- client
-		}
+		// select {
+		// case client.send <- response:
+		// default:
+		// 	h.unregisterClient(client)
+		// }
+		h.sendToClient(client, response)
 	}
 }
 
@@ -712,11 +691,7 @@ func (p *DeleteAllEvent) Broadcast(e *Event, m *Message, h *Hub) {
 
 	clients := h.clients[e.Group]
 	for client := range clients {
-		select {
-		case client.send <- response:
-		default:
-			client.hub.unregister <- client
-		}
+		h.sendToClient(client, response)
 	}
 }
 
@@ -787,11 +762,7 @@ func (p *CategoryChangeEvent) Broadcast(e *Event, m *Message, h *Hub) {
 
 	clients := h.clients[e.Group]
 	for client := range clients {
-		select {
-		case client.send <- response:
-		default:
-			client.hub.unregister <- client
-		}
+		h.sendToClient(client, response)
 	}
 }
 
@@ -894,11 +865,7 @@ func (p *TimerEvent) Broadcast(e *Event, m *Message, h *Hub) {
 
 	clients := h.clients[e.Group]
 	for client := range clients {
-		select {
-		case client.send <- response:
-		default:
-			client.hub.unregister <- client
-		}
+		h.sendToClient(client, response)
 	}
 }
 
@@ -970,11 +937,7 @@ func (p *ColumnsChangeEvent) Broadcast(e *Event, m *Message, h *Hub) {
 
 	clients := h.clients[e.Group]
 	for client := range clients {
-		select {
-		case client.send <- response:
-		default:
-			client.hub.unregister <- client
-		}
+		h.sendToClient(client, response)
 	}
 }
 
@@ -997,11 +960,7 @@ func (p *TypedEvent) Broadcast(e *Event, m *Message, h *Hub) {
 			continue
 		}
 
-		select {
-		case client.send <- response:
-		default:
-			client.hub.unregister <- client
-		}
+		h.sendToClient(client, response)
 	}
 }
 

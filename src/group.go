@@ -396,11 +396,7 @@ func (p *GroupEvent) Broadcast(e *Event, _ *Message, h *Hub) {
 	}
 	clients := h.clients[e.Group]
 	for client := range clients {
-		select {
-		case client.send <- response:
-		default:
-			client.hub.unregister <- client
-		}
+		h.sendToClient(client, response)
 	}
 }
 func (c *RedisConnector) SaveGroup(boardId string, group Group, undoGroupIds []string) (Group, bool) {
