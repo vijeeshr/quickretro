@@ -1,4 +1,4 @@
-FROM node:26.14.0-alpine3.25 AS frontend-builder
+FROM node:26.15.1-alpine3.25 AS frontend-builder
 WORKDIR /app
 # node_modules directory is excluded with .dockerignore
 # Copy package files first for efficient caching
