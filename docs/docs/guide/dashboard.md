@@ -190,6 +190,8 @@ Users can **still update/delete their individual content within the group**.
 
 A group can be **un-grouped or un-merged back to their individual cards**.
 
+Deleting a group and all its related messages is available from <Badge type="tip" text="v2.1.0" />
+
 ::: info NOTE
 
 Only board owner can group and ungroup cards.
@@ -197,6 +199,15 @@ Only board owner can group and ungroup cards.
 Any comments added to a group are attached to the last added card when the group is undone.
 
 :::
+
+### Drag-and-drop to create groups
+
+From <Badge type="tip" text="v2.1.0" />, grouping/merging can also be done with drag-and-drop.
+
+<video class="video-play" id="dragCreateGroupVideo" controls width="250">
+  <source src="/videos/drag-drop-merge-cards.mp4" type="video/webm">
+  Your browser does not support the video tag.
+</video>
 
 ## Pin Messages to top
 
@@ -236,6 +247,15 @@ Use the **Move** button on a card to move it across columns or categories.
 
 A menu opens with the target columns.
 
+### Drag-and-drop to move across columns
+
+From <Badge type="tip" text="v2.1.0" />, cards can be moved across columns with drag-and-drop.
+
+<video class="video-play" id="dragCreateGroupVideo" controls width="450">
+  <source src="/videos/drag-drop-cards-across-columns.mp4" type="video/webm">
+  Your browser does not support the video tag.
+</video>
+
 ## Comments
 
 Available from <Badge type="tip" text="v1.5.4" />
@@ -261,6 +281,26 @@ The comments pane is closed by default.
 ::: info NOTE
 
 The board owner can delete any comment.
+
+:::
+
+### Anonymous comments
+
+Available from <Badge type="tip" text="v2.1.0" />
+
+<img
+  src="/anonymous-comments.png"
+  class="shadow-img"
+  alt="Comments"
+  width="312"
+  loading="lazy"
+/>
+
+Use the **Anonymous** toggle button on the comments pane to switch between creating anonymous and non-anonymous comments.
+
+::: warning NOTE
+
+The toggle button state **applies only when creating new comments**. Once a comment is created, its anonymous or non-anonymous state never changes.
 
 :::
 
