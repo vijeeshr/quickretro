@@ -516,7 +516,7 @@ No. Anonymous message / card creators will always remain anonymous.
 
 ### Can I post anonymous comments?
 
-No. Anonymous comments aren't yet supported. Only anonymous messages / cards can be added.
+Yes. [Anonymous comments](#anonymous-comments) are now supported.
 
 ### How to enter likes/votes for physical participants?
 
